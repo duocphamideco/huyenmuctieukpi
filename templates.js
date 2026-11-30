@@ -45,6 +45,20 @@ const HDA_TEMPLATES = [
   { id: 'dh6', group: '🛒 Khách hàng & đơn hàng', skill: 'bh', title: 'KH bỏ sản phẩm cũ của 1 NV', need: ['NV'],
     text: 'Liệt kê khách hàng của {NV} đã mua kỳ trước nhưng kỳ này bỏ sản phẩm (hoặc chưa đặt gì): tên KH, SĐT, sản phẩm bỏ, sản lượng kỳ trước.{EXCEL}' },
 
+  /* ---------- KIỂM TRA KHAI BÁO GIAO DỊCH KH · HUYỀN PHÂN TÍCH NHANH ---------- */
+  { id: 'gx1', group: '🗂️ Khai báo giao dịch KH · Huyền phân tích', skill: 'kpi', title: 'Khai báo giao dịch SƠ SÀI của [Tên] trong kỳ + gợi ý viết rõ', need: ['NV', 'KY'],
+    text: 'Vào Báo cáo giao dịch khách hàng, kiểm tra các khai báo giao dịch {KY} của {NV}: liệt kê những khách hàng khai báo sơ sài / thiếu thông tin (ngày, nội dung đã khai, lỗi cụ thể), xếp từ sơ sài nhất; với từng KH gợi ý cách viết rõ hơn theo khung: gặp ai – trao đổi gì (SP, giá, CK) – KH phản hồi – kết quả – bước tiếp & ngày hẹn, kèm 1 câu mẫu viết lại.{EXCEL}' },
+  { id: 'gx2', group: '🗂️ Khai báo giao dịch KH · Huyền phân tích', skill: 'kpi', title: 'Bảng chấm điểm khai báo giao dịch TẤT CẢ NV', need: ['KY'],
+    text: 'Chấm điểm khai báo giao dịch khách hàng {KY} của tất cả nhân viên: mỗi NV có bao nhiêu khai báo, bao nhiêu khai báo sơ sài / cần bổ sung, điểm trung bình, lỗi hay gặp, NV cần nhắc viết rõ hơn; xuất file Excel danh sách khai báo sơ sài.' },
+  { id: 'gx3', group: '🗂️ Khai báo giao dịch KH · Huyền phân tích', skill: 'kpi', title: 'Huyền PHÂN TÍCH NHANH cho KH [tên] rồi đọc kết quả', need: ['NV', 'KH'],
+    text: 'Vào Báo cáo giao dịch khách hàng, chọn nhân viên {NV}, tự bấm "Huyền phân tích nhanh" cho khách hàng {KH}, chờ có kết quả rồi đọc lại cho tôi: tình trạng KH, điểm quyết định, việc cần làm ngay, câu nói gợi ý với KH, điều không được tự hứa.' },
+  { id: 'gx4', group: '🗂️ Khai báo giao dịch KH · Huyền phân tích', skill: 'kpi', title: 'Phân tích nhanh KH [tên] + NGHE Huyền góp ý', need: ['NV', 'KH'],
+    text: 'Vào Báo cáo giao dịch khách hàng, chọn nhân viên {NV}, tự bấm "Huyền phân tích nhanh" cho khách hàng {KH}, chờ kết quả, đọc lại nội dung cho tôi và bấm "Nghe Huyền góp ý" để tôi nghe (dùng audio đã lưu, chưa có thì báo tôi).' },
+  { id: 'gx5', group: '🗂️ Khai báo giao dịch KH · Huyền phân tích', skill: 'kpi', title: 'Huyền PHÂN TÍCH SÂU cho KH [tên]', need: ['NV', 'KH'],
+    text: 'Vào Báo cáo giao dịch khách hàng, chọn nhân viên {NV}, tự bấm phân tích SÂU (Huyền sẽ phân tích nhưng cần lâu thời gian) cho khách hàng {KH}, chờ kết quả rồi tóm tắt: nguyên nhân, phản đối của KH, kịch bản trao đổi, phương án chốt và phương án B.' },
+  { id: 'gx6', group: '🗂️ Khai báo giao dịch KH · Huyền phân tích', skill: 'kpi', title: 'Tìm KH khai sơ sài nhất của [Tên] → phân tích nhanh luôn', need: ['NV', 'KY'],
+    text: 'Kiểm tra khai báo giao dịch {KY} của {NV}, tìm khách hàng có khai báo sơ sài nhất, gợi ý nhân viên viết lại rõ hơn, sau đó tự bấm "Huyền phân tích nhanh" cho khách hàng đó và đọc kết quả cho tôi.' },
+
   /* ---------- HỎI NHANH THEO NHÂN VIÊN ---------- */
   { id: 'kd1', group: '⚡ Hỏi nhanh theo nhân viên', skill: 'bh', title: 'Bạn [Tên] đã lên đơn KH nào trong kỳ?', need: ['NV'],
     text: 'Hỏi thăm bạn {NV} đã lên đơn cho những khách hàng nào trong kỳ? Liệt kê KH, số đơn, doanh thu, ngày đặt gần nhất; và các KH bạn ấy phụ trách còn CHƯA đặt.{EXCEL}' },

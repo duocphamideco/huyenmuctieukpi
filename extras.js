@@ -212,6 +212,24 @@
     if (btn) { const o = btn.textContent; btn.textContent = '✅ Đã chép — dán vào Zalo'; setTimeout(() => { btn.textContent = o; }, 2500); }
     if (!isMobile) window.open('https://chat.zalo.me/', '_blank');
   }
+  /* 🔊 đọc to bằng giọng tiếng Việt có sẵn trên máy (Web Speech) */
+  let speakingBtn = null;
+  function speak(text, btn) {
+    const S = window.speechSynthesis;
+    if (!S) { alert('Máy/trình duyệt này chưa hỗ trợ đọc to.'); return; }
+    if (speakingBtn) { const b = speakingBtn; S.cancel(); speakingBtn = null; b.textContent = '🔊 Nghe'; if (b === btn) return; }
+    const clean = String(text).replace(/[*#`|]/g, ' ').replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, ' ').replace(/\s+\n/g, '\n');
+    const parts = clean.match(/[^.!?\n]{1,220}[.!?\n]?/g) || [clean];
+    const voices = S.getVoices(); const vi = voices.find(v => /vi(-|_)?VN/i.test(v.lang) && /female|nữ|hoai|linh|an\b/i.test(v.name)) || voices.find(v => /^vi/i.test(v.lang));
+    speakingBtn = btn; btn.textContent = '⏹ Dừng đọc';
+    parts.forEach((p, i) => {
+      const u = new SpeechSynthesisUtterance(p.trim()); u.lang = 'vi-VN'; if (vi) { try { u.voice = vi; } catch (e) {} } u.rate = 1.02;
+      if (i === parts.length - 1) u.onend = () => { if (speakingBtn === btn) { speakingBtn = null; btn.textContent = '🔊 Nghe'; } };
+      S.speak(u);
+    });
+    if (!vi && !voices.length) setTimeout(() => { if (!S.speaking && speakingBtn === btn) { speakingBtn = null; btn.textContent = '🔊 Nghe'; alert('Máy chưa có giọng đọc tiếng Việt. Android: Cài đặt → Ngôn ngữ → Chuyển văn bản thành giọng nói → cài tiếng Việt.'); } }, 1500);
+  }
+  try { window.speechSynthesis && window.speechSynthesis.getVoices(); } catch (e) {}
   let seenFile = window.HDA_LAST_FILE || null;
   function decorate(el) {
     if (!el || el.dataset.acts || el.classList.contains('quick-pick') || el.classList.contains('streaming') || el.classList.contains('err-msg') || el.closest('.welcome')) return;
@@ -223,9 +241,12 @@
     const z = document.createElement('button'); z.type = 'button'; z.className = 'act-zalo'; z.textContent = file ? '📤 Zalo (kèm file)' : '📤 Gửi Zalo';
     z.title = isMobile ? 'Chia sẻ câu trả lời qua Zalo đang cài trên máy' : 'Chép câu trả lời và mở Zalo Web để dán';
     z.onclick = () => shareText(plain(el), file, z);
+    const sp = document.createElement('button'); sp.type = 'button'; sp.className = 'act-say'; sp.textContent = '🔊 Nghe';
+    sp.title = 'Đọc to câu trả lời bằng giọng tiếng Việt của máy (miễn phí, không tốn credit)';
+    sp.onclick = () => speak(plain(el), sp);
     const c = document.createElement('button'); c.type = 'button'; c.textContent = '📋 Chép';
     c.onclick = async () => { const ok = await copyText(plain(el)); c.textContent = ok ? '✅ Đã chép' : '⚠️ Không chép được'; setTimeout(() => { c.textContent = '📋 Chép'; }, 1800); };
-    bar.append(z, c);
+    bar.append(z, sp, c);
     const meta = el.querySelector('.meta'); if (meta) el.insertBefore(bar, meta); else el.appendChild(bar);
   }
   function watchMsgs() {
@@ -249,6 +270,8 @@
     { skill: 'kpi', label: '✅ Kiểm tra kế hoạch tháng [Tên / Tất cả]', need: 'NVALL', ky: true, text: 'Kiểm tra kế hoạch {KY} của {NV}: số kế hoạch tuần đã lập, tuần thiếu báo cáo cuối tuần, có kế hoạch tháng chưa, tỉ lệ hoàn thành, BGĐ đã đánh giá chưa, báo cáo tháng; nêu việc cần nhắc.' },
     { skill: 'kpi', label: '📅 Lịch hẹn KH của [Tên]', need: 'NVALL', text: 'Tổng hợp lịch hẹn khách hàng trong kỳ của {NV}: ngày giờ, KH, nội dung, đã hoàn thành chưa; và lịch hẹn 7 ngày tới.' },
     { skill: 'kpi', label: '🤝 Hôm nay ai khai báo giao dịch?', text: 'Hôm nay ai đã khai báo giao dịch khách hàng? Mỗi NV khai báo bao nhiêu KH, nội dung chính; NV nào chưa khai báo.' },
+    { skill: 'kpi', label: '🗂️ Khai báo giao dịch sơ sài của [Tên / Tất cả]', need: 'NVALL', ky: true, text: 'Vào Báo cáo giao dịch khách hàng, kiểm tra khai báo giao dịch {KY} của {NV}: liệt kê KH khai báo sơ sài / thiếu thông tin (ngày, nội dung đã khai, lỗi cụ thể) và gợi ý viết rõ hơn cho từng KH theo khung: gặp ai – trao đổi gì – KH phản hồi – kết quả – bước tiếp & ngày hẹn.' },
+    { skill: 'kpi', label: '🧠 Huyền phân tích nhanh KH [tên]', need: 'KH', text: 'Vào Báo cáo giao dịch khách hàng, tự bấm "Huyền phân tích nhanh" cho khách hàng {KH}, chờ kết quả rồi đọc lại cho tôi; nếu đã có audio "Nghe Huyền góp ý" thì bấm nghe.' },
     { skill: 'kpi', label: '🎯 KPI của [Tên]', need: 'NV', ky: true, text: 'KPI {KY} của nhân viên {NV}: các chỉ tiêu, mức đạt, điểm, BGĐ đã duyệt chưa; chỉ tiêu nào đang thấp và cách cải thiện.' },
     { skill: 'kpi', label: '🏛️ Phân tích kế hoạch từ BGĐ', text: 'Lấy bảng phân tích kế hoạch từ Ban Giám đốc tháng này (bản đã lưu), tóm tắt ý chính theo bộ phận và các nhân viên cần nhắc.' }
   ];

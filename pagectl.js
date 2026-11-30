@@ -3,7 +3,7 @@
  * Chỉ làm những gì người dùng làm bằng tay: đăng nhập, mở module, bấm, nhập, lọc, đọc.
  * Không ghi/xóa dữ liệu Firebase. */
 (function () {
-  if (window.__HDA__ && window.__HDA__.v === 7) return;
+  if (window.__HDA__ && window.__HDA__.v === 8) return;
 
   const norm = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -394,5 +394,32 @@
     setTimeout(() => { if (w.__hdaConfirm) { w.confirm = w.__hdaConfirm; w.__hdaConfirm = null; } }, Math.min(Number(ms) || 15000, 60000));
     return { ok: true };
   }
-  window.__HDA__ = { v: 7, autoConfirm, clickAll, moduleVar, waitFor, ordersEnsureStaff, probe, unlock, frameUnlock, openModule, read, click, fill, ordersData, ordersFilterStaff, ordersShowOnly };
+  /** Bấm nút btnText nằm TRONG khung (thẻ) chứa chữ scopeText — vd. nút "Huyền phân tích nha" trên thẻ của đúng khách hàng. */
+  async function clickIn(scopeText, btnText, scope) {
+    const d = activeDoc(scope); const sq = norm(scopeText), bq = norm(btnText);
+    if (!d || !sq || !bq) return { ok: false, error: 'Thiếu tên khung / tên nút' };
+    const btns = [...d.querySelectorAll('button,a,[role=button]')].filter(b => norm(b.innerText || b.textContent).includes(bq));
+    let best = null, bestLen = 1e12;
+    for (const b of btns) {
+      let p = b.parentElement, depth = 0;
+      while (p && depth < 12) {
+        const t = norm(p.innerText || '');
+        if (t.includes(sq)) { if (t.length < bestLen) { best = b; bestLen = t.length; } break; }
+        p = p.parentElement; depth++;
+      }
+    }
+    if (!best) return { ok: false, error: 'Không thấy nút "' + btnText + '" trong thẻ "' + scopeText + '"', buttons: btns.length };
+    try { best.scrollIntoView({ block: 'center' }); } catch (e) {}
+    realClick(best); await sleep(400);
+    return { ok: true, clicked: (best.innerText || '').trim().slice(0, 80), scope: scopeText };
+  }
+  /** Đọc chữ của phần tử khớp selector (lấy phần tử cuối). */
+  function readSel(selector, maxText, scope) {
+    const d = activeDoc(scope); if (!d) return { ok: false, error: 'Chưa mở màn hình' };
+    const els = [...d.querySelectorAll(selector)]; const el = els[els.length - 1];
+    if (!el) return { ok: false, error: 'Không thấy ' + selector };
+    const t = String(el.innerText || '').replace(/\n{3,}/g, '\n\n').trim();
+    return { ok: true, text: t.slice(0, Number(maxText) || 12000), length: t.length };
+  }
+  window.__HDA__ = { v: 8, clickIn, readSel, autoConfirm, clickAll, moduleVar, waitFor, ordersEnsureStaff, probe, unlock, frameUnlock, openModule, read, click, fill, ordersData, ordersFilterStaff, ordersShowOnly };
 })();

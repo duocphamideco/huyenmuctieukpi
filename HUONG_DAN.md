@@ -1,4 +1,4 @@
-# HUYỀN QUẢN LÝ KPI - KHÁCH HÀNG · bản điện thoại (v1.0.10)
+# HUYỀN QUẢN LÝ KPI - KHÁCH HÀNG · bản điện thoại (v1.0.11)
 
 Ứng dụng web cài lên màn hình chính (PWA), chạy trên **Chrome Android** và **Safari iPhone/iPad**.
 Dùng chung lõi với bản máy tính (Huyền KPI 1.5.0 trong IDECO SUITE).
@@ -57,6 +57,12 @@ Biểu tượng logo IDECO xuất hiện trên màn hình chính, mở ra toàn 
 - Bấm nút → Huyền hiện danh sách nhân viên (hoặc khách hàng) để chạm chọn, gõ vài chữ để tìm, có nút **👥 Tất cả nhân viên**; mẫu theo tháng hỏi thêm **Tháng này / Tháng trước / Kỳ này** → tự gửi. Muốn sửa câu trước khi gửi: **✏️ Điền vào ô chat**.
 - Danh sách nhân viên lấy từ **Kế hoạch & Báo cáo → Cài đặt → Danh mục TÊN NHÂN VIÊN dùng chung** (đọc mới mỗi lần), không lấy tên cũ trong dữ liệu kế hoạch/đơn hàng.
 - Chọn skill nào thì chỉ hiện nút của skill đó. **📋 Tất cả mẫu…** mở toàn bộ mẫu lệnh.
+
+## 3g. 🗂️ Kiểm tra khai báo giao dịch KH · 🧠 Huyền phân tích nhanh · 🔊 Nghe
+- Hỏi *"Khai báo giao dịch sơ sài của [Tên] tháng này"* → Huyền chấm từng khai báo (quá ngắn, chung chung, không rõ gặp ai, thiếu SP/giá, thiếu phản hồi KH, thiếu bước tiếp/lịch hẹn, hồ sơ thiếu SĐT/người liên hệ), liệt kê KH sơ sài nhất trước và gợi ý câu viết lại theo khung: gặp ai – trao đổi gì – KH phản hồi – kết quả – bước tiếp & ngày hẹn.
+- Hỏi *"Huyền phân tích nhanh cho KH [tên] của [NV]"* → Huyền tự vào Báo cáo giao dịch KH → tab Hệ thống → lọc NV → Xem báo cáo → bấm **Huyền phân tích nha** trên thẻ đúng KH → chờ → đọc lại kết quả trong chat; thêm "nghe" thì bấm **Nghe Huyền góp ý** (audio đã lưu, không tốn credit).
+- Dưới mỗi câu trả lời có **🔊 Nghe**: máy đọc to bằng giọng tiếng Việt (miễn phí). Android chưa có giọng Việt: Cài đặt → Ngôn ngữ → Chuyển văn bản thành giọng nói → cài tiếng Việt.
+- 📋 Mẫu lệnh → nhóm "🗂️ Khai báo giao dịch KH · Huyền phân tích" (6 mẫu) + 2 nút hỏi nhanh mới.
 
 ## 4. Lưu ý
 - Khi Huyền đang làm, giữ màn hình sáng và không chuyển sang app khác. iPhone/Android sẽ tạm dừng trang khi khóa máy.

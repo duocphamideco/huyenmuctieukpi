@@ -146,6 +146,41 @@ const H = {
       e['Cần nhắc'] = miss.join('; ') || 'Đầy đủ'; delete e._r; return e;
     }).sort((a, b) => String(a['Nhân viên']).localeCompare(String(b['Nhân viên']), 'vi'));
   },
+  /** CHẤM KHAI BÁO GIAO DỊCH KH: phát hiện báo cáo sơ sài / thiếu thông tin. staff '' = tất cả; from/to 'YYYY-MM-DD' (bỏ trống = tháng này). */
+  reportQuality(customers, staff, from, to) {
+    const today = H.ymd(new Date()); from = from || today.slice(0, 8) + '01'; to = to || today;
+    const nq = H.norm(staff || '');
+    const VAGUE = /^(ok|oke|da gap|gap kh|da ghe|ghe tham|cham soc|chao hang|binh thuong|khong co gi|chua|chua lay|chua dat|da goi|goi dien|tham kh|lien he|da lien he|tu van|gioi thieu sp|bao gia|da bao gia|kh hen|hen lai|ko|khong)[\s.!,]*$/;
+    const out = [];
+    (customers || []).forEach(c => {
+      if (nq && !H.norm(c.salesRep).includes(nq) && !nq.includes(H.norm(c.salesRep))) return;
+      const entries = [];
+      if (c.transactionDate && c.transactionDate >= from && c.transactionDate <= to) entries.push({ date: c.transactionDate, report: c.report, status: c.status });
+      (Array.isArray(c.reportHistory) ? c.reportHistory : Object.values(c.reportHistory || {})).forEach(h => {
+        const d = h && (h.transactionDate || (h.recordedAt ? H.ymd(new Date(Number(h.recordedAt))) : ''));
+        if (d && d >= from && d <= to && h.report && !entries.some(e => e.date === d && e.report === h.report)) entries.push({ date: d, report: h.report, status: h.status });
+      });
+      entries.forEach(e => {
+        const txt = String(e.report || '').replace(/\s+/g, ' ').trim(), t = H.norm(txt), words = t ? t.split(' ').length : 0;
+        const issues = []; let sc = 100;
+        if (!txt) { issues.push('không ghi nội dung'); sc -= 70; }
+        else {
+          if (words < 8) { issues.push('quá ngắn (' + words + ' từ)'); sc -= 40; } else if (words < 15) { issues.push('ngắn, thiếu chi tiết (' + words + ' từ)'); sc -= 20; }
+          if (VAGUE.test(t)) { issues.push('chung chung, không rõ nội dung trao đổi'); sc -= 25; }
+          if (!/(anh|chi|co|chu|em|ong|ba|bac|chu nha|duoc si|quan ly|chu quay|ds|nguoi)/.test(t) && !c.contactPerson) { issues.push('không rõ gặp ai'); sc -= 10; }
+          if (!/(sp|san pham|thuoc|gia|chiet khau|ck|don|hop|vi|chai|tuyp|khuyen mai|km|bang gia|bao gia|\d)/.test(t)) { issues.push('không nêu sản phẩm / giá / số lượng'); sc -= 15; }
+          if (!/(phan hoi|kh noi|khach noi|y kien|che|dat|dong y|tu choi|can nhac|quan tam|muon|dang dung|ton|het hang|chua co nhu cau|so sanh)/.test(t) && !String(c.customerFeedback || '').trim()) { issues.push('thiếu phản hồi của KH'); sc -= 10; }
+          if (!/(hen|tuan sau|ngay mai|lan sau|goi lai|quay lai|gui|chot|ke tiep|tiep theo|\d{1,2}\/\d{1,2})/.test(t) && !(c.appointments && Object.keys(c.appointments).length)) { issues.push('không có bước tiếp theo / lịch hẹn'); sc -= 10; }
+        }
+        if (!c.contactPerson) { issues.push('hồ sơ thiếu người liên hệ'); sc -= 5; }
+        if (!c.phone) { issues.push('hồ sơ thiếu SĐT'); sc -= 5; }
+        if (!e.status && !c.status) { issues.push('chưa chọn trạng thái'); sc -= 5; }
+        out.push({ 'Nhân viên': c.salesRep || '', 'Ngày': e.date, 'Khách hàng': c.name || '', 'Người liên hệ': c.contactPerson || '', 'Trạng thái': e.status || c.status || '',
+          'Nội dung đã khai': txt.slice(0, 240), 'Số từ': words, 'Điểm khai báo': Math.max(0, sc), 'Mức': sc >= 80 ? 'Rõ ràng' : sc >= 55 ? 'Cần bổ sung' : 'Sơ sài', 'Vấn đề': issues.join('; ') || '—' });
+      });
+    });
+    return out.sort((a, b) => a['Điểm khai báo'] - b['Điểm khai báo'] || String(b['Ngày']).localeCompare(String(a['Ngày'])));
+  },
   /** Tuần (thứ Hai) của 1 ngày → 'YYYY-MM-DD' */
   weekOf(v) { const d0 = H.dayOf(v); if (!d0) return ''; const d = new Date(d0 + 'T00:00:00'); const k = (d.getDay() + 6) % 7; d.setDate(d.getDate() - k); return H.ymd(d); },
   monthOf(v) { const d = H.dayOf(v); return d ? d.slice(0, 7) : ''; },
