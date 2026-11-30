@@ -271,6 +271,7 @@
   const pickName = r => r && (r.employeeName || r.salesRep || r.staff || r.nhanVien || r.fullName || r.name || r.ten);
   async function loadNames(kind) {
     if (NAMES[kind] && NAMES[kind].length) return NAMES[kind];
+    if (kind === 'NV') { let off = []; try { off = await HDA.currentStaff(); } catch (e) {} NAMES.NV = off; return off; }
     const set = new Map();
     const add = v => { v = String(v || '').split(' - ')[0].trim(); if (v && v.length < 60 && !set.has(HDA.norm(v))) set.set(HDA.norm(v), v); };
     const sources = kind === 'NV' ? [['gdkh_staff', r => r.name || r.fullName || r.ten], ['weekly_plans', r => r.employeeName], ['gdkh_customers', r => r.salesRep || r.staff], ['orders_customers', r => r.salesRep || r.staff]]

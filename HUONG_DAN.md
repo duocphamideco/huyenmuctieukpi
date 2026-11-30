@@ -1,4 +1,4 @@
-# HUYỀN QUẢN LÝ KPI - KHÁCH HÀNG · bản điện thoại (v1.0.9)
+# HUYỀN QUẢN LÝ KPI - KHÁCH HÀNG · bản điện thoại (v1.0.10)
 
 Ứng dụng web cài lên màn hình chính (PWA), chạy trên **Chrome Android** và **Safari iPhone/iPad**.
 Dùng chung lõi với bản máy tính (Huyền KPI 1.5.0 trong IDECO SUITE).
@@ -55,6 +55,7 @@ Biểu tượng logo IDECO xuất hiện trên màn hình chính, mở ra toàn 
 ## 3f. ⚡ Hỏi nhanh ngay trên khung chat
 - Hàng nút ngay dưới skill: *KH chưa có đơn trong kỳ · [Tên] đã lên đơn KH nào? · Doanh thu [Tên] kỳ này vs kỳ trước · KH [tên] kỳ trước lấy gì? · NV phụ trách KH · [Tên] lập KH tuần này thế nào? · Báo cáo tổng kết tháng của [Tên / Tất cả] · Kiểm tra kế hoạch tháng · Lịch hẹn KH · KPI của [Tên]…*
 - Bấm nút → Huyền hiện danh sách nhân viên (hoặc khách hàng) để chạm chọn, gõ vài chữ để tìm, có nút **👥 Tất cả nhân viên**; mẫu theo tháng hỏi thêm **Tháng này / Tháng trước / Kỳ này** → tự gửi. Muốn sửa câu trước khi gửi: **✏️ Điền vào ô chat**.
+- Danh sách nhân viên lấy từ **Kế hoạch & Báo cáo → Cài đặt → Danh mục TÊN NHÂN VIÊN dùng chung** (đọc mới mỗi lần), không lấy tên cũ trong dữ liệu kế hoạch/đơn hàng.
 - Chọn skill nào thì chỉ hiện nút của skill đó. **📋 Tất cả mẫu…** mở toàn bộ mẫu lệnh.
 
 ## 4. Lưu ý

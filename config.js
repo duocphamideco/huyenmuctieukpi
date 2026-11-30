@@ -57,6 +57,8 @@ const HDA_DATASETS = {
     skill: 'kpi', db: 'chamsockh', path: 'customers',
     desc: 'Khai báo GIAO DỊCH KHÁCH HÀNG real time (module Báo cáo giao dịch KH). Trường: id, salesRep (NV khai báo), transactionDate ("YYYY-MM-DD" ngày giao dịch), name (KH), contactPerson, phone, address, province, type (loại KH), status (trạng thái), report (nội dung báo cáo), customerFeedback, appointments[] (lịch hẹn), reportHistory[] ({recordedAt ms, transactionDate, report, status, salesRep}), feedback (góp ý BGĐ {text,by,at,seenAt}), createdAt, updatedAt, firstReportedAt, isCalled, claimedBy. "Hôm nay ai đã khai báo" = bản ghi có transactionDate/updatedAt/createdAt/firstReportedAt hoặc reportHistory[].recordedAt là hôm nay, nhóm theo salesRep.'
   },
+  staff_official: { skill: 'kpi', db: 'kehoach', path: 'settings/officialEmployeesGlobalV3',
+    desc: 'DANH SÁCH NHÂN VIÊN CHÍNH THỨC HIỆN TẠI của công ty (Kế hoạch & Báo cáo → Cài đặt → danh mục tên nhân viên; quản trị cập nhật khi có NV mới / nghỉ việc): employeeName, updatedAt. LUÔN dùng danh sách này khi cần biết công ty hiện có những NV nào, khi hỏi lại "nhân viên nào?" hoặc khi làm cho "tất cả NV". Tên trong weekly_plans / đơn hàng cũ có thể là NV đã nghỉ.' },
   gdkh_staff: { skill: 'kpi', db: 'chamsockh', path: 'staff', desc: 'Danh sách nhân viên của app Báo cáo giao dịch KH (tên, trạng thái khóa...).' },
   gdkh_excel_customers: { skill: 'kpi', db: 'chamsockh', path: 'excelCustomers', desc: 'Danh sách KH tiềm năng upload Excel để khai thác: name, contactPerson, phone, address, claimedBy (NV đã nhận khai thác), fileId.' },
   kpi_boards: { skill: 'kpi', db: 'kpi', path: 'kpiBoards_kd', desc: 'Bảng KPI kinh doanh theo nhân viên/kỳ (KPI tổ chức).' },

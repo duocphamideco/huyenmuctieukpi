@@ -522,7 +522,10 @@
         (e && e.rows || []).forEach(r => { add(nv, r.salesRep || r.staff); add(kh, r.name); });
       } catch (e) {}
     }
-    $('#tplNVList').innerHTML = [...nv].sort((a, b) => a.localeCompare(b, 'vi')).map(n => '<option value="' + esc(n) + '">').join('');
+    let nvList = [];
+    try { nvList = await HDA.currentStaff(); } catch (e) {}   // chỉ NV chính thức hiện tại
+    if (!nvList.length) nvList = [...nv].sort((a, b) => a.localeCompare(b, 'vi'));
+    $('#tplNVList').innerHTML = nvList.map(n => '<option value="' + esc(n) + '">').join('');
     if (HDA.quote) {
       try {
         const cs = await HDA.quote.loadCustomers(); cs.forEach(c => { if (kh.size < 1500) kh.add(c.ten); });
