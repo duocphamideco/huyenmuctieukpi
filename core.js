@@ -28,7 +28,7 @@ HDA.freeChatText = function () {
 /** Câu hỏi về công việc công ty (luôn được trả lời) hay chat tự do. */
 HDA.isWorkQuestion = function (q) {
   const t = ' ' + HDA.norm(q) + ' ';
-  return /doanh (thu|so)|khach|\bkh\b|nhan vien|\bnv\b|kpi|ke hoach|bao cao|don hang|dat hang|len don|ky nay|ky truoc|lich hen|giao dich|khuyen ma|chiet khau|chinh sach|bao gia|bang gia|gui zalo|qua zalo|excel|module|dashboard|san luong|san pham|muc tieu|phan tich (du lieu|so lieu|doanh|ke hoach|khach)|ban giam doc|\bbgd\b|tuan nay|thang nay|hom nay ai|cong no|nha thuoc|quay thuoc|phong kham|skill|ideco|ton kho|xuat file|thong ke|tang truong|khai bao|thong bao ban hang|dinh kem|tep|file/.test(t);
+  return /doanh (thu|so)|khach|\bkh\b|nhan vien|\bnv\b|kpi|ke hoach|bao cao|don hang|dat hang|len don|ky nay|ky truoc|lich hen|giao dich|khuyen ma|chiet khau|chinh sach|bao gia|bang gia|gui zalo|qua zalo|excel|module|dashboard|san luong|san pham|muc tieu|phan tich (du lieu|so lieu|doanh|ke hoach|khach)|ban giam doc|\bbgd\b|tuan nay|thang nay|hom nay ai|cong no|nha thuoc|quay thuoc|phong kham|skill|ideco|ton kho|xuat file|thong ke|tang truong|slide|pptx|power ?point|\bword\b|docx|\bpdf\b|trinh chieu|thuyet trinh|xuat |khai bao|thong bao ban hang|dinh kem|tep|file/.test(t);
 };
 HDA.freeChatClosedMsg = function () {
   return '⏰ Ngoài giờ **chat tự do** (mở: ' + HDA.freeChatText() + ') nên Huyền tạm không trả lời câu hỏi chung để tiết kiệm credit AI. Anh/chị vẫn hỏi được mọi việc của công ty: doanh thu, khách hàng, KPI, kế hoạch, lịch hẹn, khuyến mại, báo giá… Có thể đổi giờ ở ⚙️ Cài đặt → Giờ chat tự do.';
@@ -140,7 +140,36 @@ HDA.extractText = function (raw) {
   return text;
 };
 
-HDA.callRoute = async function (route, messages, signal) {
+/** Đọc luồng SSE (stream) — hiện chữ dần cho người dùng; tự nhận cả chuẩn Chat Completions lẫn Responses. */
+HDA.readStream = async function (res, onDelta) {
+  const ct = String(res.headers.get('content-type') || '');
+  if (!/event-stream/i.test(ct) || !res.body || !res.body.getReader) { const raw = await res.text(); return HDA.extractText(raw); }
+  const rd = res.body.getReader(), dec = new TextDecoder();
+  let buf = '', out = '', done = '';
+  for (;;) {
+    const { value, done: end } = await rd.read();
+    if (end) break;
+    buf += dec.decode(value, { stream: true });
+    let k;
+    while ((k = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, k).trim(); buf = buf.slice(k + 1);
+      if (!line.startsWith('data:')) continue;
+      const data = line.slice(5).trim();
+      if (!data || data === '[DONE]') continue;
+      let j; try { j = JSON.parse(data); } catch (e) { continue; }
+      let d = '';
+      if (j.choices && j.choices[0]) d = (j.choices[0].delta && j.choices[0].delta.content) || '';
+      else if (j.type === 'response.output_text.delta') d = j.delta || '';
+      else if (j.type === 'response.completed' && j.response) { try { done = HDA.extractText(JSON.stringify(j.response)); } catch (e) {} }
+      if (typeof d === 'string' && d) { out += d; try { onDelta && onDelta(out); } catch (e) {} }
+    }
+  }
+  return out || done;
+};
+
+HDA.callRoute = async function (route, messages, signal, o) {
+  o = o || {};
+  const T = o.timeoutMs || 90000;
   const headers = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + route.key };
   let body;
   if (route.type === 'codex') {
@@ -150,17 +179,22 @@ HDA.callRoute = async function (route, messages, signal) {
       content: (m.images && m.images.length) || (m.pdfs && m.pdfs.length)
         ? [{ type: 'input_text', text: String(m.content) }].concat((m.images || []).map(u => ({ type: 'input_image', image_url: u })), (m.pdfs || []).map(f => ({ type: 'input_file', filename: f.filename, file_data: f.dataUrl })))
         : m.content }));
-    const mk = input => JSON.stringify({ model: route.model || 'gpt-6-1-terra', instructions: sys, input, reasoning: { effort: route.effort || 'low' }, stream: false });
-    let res = await HDA.fetchTimeout(route.url, { method: 'POST', headers, body: mk(conv) }, 90000, signal);
-    let raw = await res.text();
+    const effort = o.effort || route.effort || 'low';
+    const stream = !!(o.onDelta && !HDA._noStream[route.url]);
+    const mk = (input, st) => JSON.stringify({ model: route.model || 'gpt-6-1-terra', instructions: sys, input, reasoning: { effort }, stream: !!st });
+    let res = await HDA.fetchTimeout(route.url, { method: 'POST', headers, body: mk(conv, stream) }, T, signal);
+    let text = null, raw = '';
+    if (res.ok && stream) text = await HDA.readStream(res, o.onDelta);
+    else raw = await res.text();
     if (res.status === 400 || res.status === 422) {
+      if (stream) HDA._noStream[route.url] = 1;
       // một số cổng chỉ nhận input dạng chuỗi → gộp hội thoại
       const flat = messages.filter(m => m.role !== 'system').map(m => (m.role === 'assistant' ? 'HUYỀN: ' : 'NGƯỜI DÙNG: ') + m.content).join('\n\n');
-      res = await HDA.fetchTimeout(route.url, { method: 'POST', headers, body: mk(flat) }, 120000, signal);
+      res = await HDA.fetchTimeout(route.url, { method: 'POST', headers, body: mk(flat, false) }, T + 20000, signal);
       raw = await res.text();
     }
     if (!res.ok) throw new Error('HTTP ' + res.status + ': ' + HDA.clip(raw, 300));
-    const text = HDA.extractText(raw);
+    if (text == null) text = HDA.extractText(raw);
     if (!text || !text.trim()) throw new Error('AI trả về rỗng: ' + HDA.clip(raw, 200));
     return text;
   }
@@ -171,11 +205,12 @@ HDA.callRoute = async function (route, messages, signal) {
   } else {
     body = { messages: messages.map(m => ({ role: m.role, content: m.images && m.images.length ? [{ type: 'text', text: String(m.content) }].concat(m.images.map(u => ({ type: 'image_url', image_url: { url: u } }))) : m.content })), stream: false };
     if (route.model) body.model = route.model;
+    if (o.onDelta && !HDA._noStream[route.url]) body.stream = true;
   }
-  const res = await HDA.fetchTimeout(route.url, { method: 'POST', headers, body: JSON.stringify(body) }, 90000, signal);
-  const raw = await res.text();
-  if (!res.ok) throw new Error('HTTP ' + res.status + ': ' + HDA.clip(raw, 300));
-  const text = HDA.extractText(raw);
+  let res = await HDA.fetchTimeout(route.url, { method: 'POST', headers, body: JSON.stringify(body) }, T, signal);
+  if (body.stream && (res.status === 400 || res.status === 422)) { HDA._noStream[route.url] = 1; body.stream = false; res = await HDA.fetchTimeout(route.url, { method: 'POST', headers, body: JSON.stringify(body) }, T, signal); }
+  if (!res.ok) { const raw = await res.text(); throw new Error('HTTP ' + res.status + ': ' + HDA.clip(raw, 300)); }
+  const text = body.stream ? await HDA.readStream(res, o.onDelta) : HDA.extractText(await res.text());
   if (!text || !text.trim()) throw new Error('AI trả về rỗng: ' + HDA.clip(raw, 200));
   return text;
 };
@@ -190,25 +225,31 @@ HDA.sanitize = function (text) {
 const HDA_RETRYABLE = e => e && (e.name === 'TypeError' || /HTTP (429|5\d\d)|Failed to fetch|NetworkError|network|ECONN|quá thời gian|AbortError|rỗng/i.test(String(e.message || e)));
 const HDA_TOO_LONG = e => /HTTP (400|413)|context|too long|maximum|token|quá dài|length/i.test(String(e && e.message || e));
 
-HDA.callAI = async function (messages, signal) {
+HDA._noStream = {};
+/** Gọi AI. o.order: thứ tự tuyến ưu tiên (chỉ số), o.timeoutMs: chờ tối đa mỗi tuyến, o.onDelta: hiện chữ dần.
+ *  NHANH: quá thời gian → chuyển ngay tuyến dự phòng (không chờ thử lại cùng tuyến); lỗi mạng chỉ thử lại 1 lần. */
+HDA.callAI = async function (messages, signal, o) {
+  o = o || {};
   const all = (HDA.settings.ai.routes || []);
-  const routes = all.map((r, i) => ({ r, i })).filter(x => x.r && x.r.url && x.r.key);
+  let routes = all.map((r, i) => ({ r, i })).filter(x => x.r && x.r.url && x.r.key);
+  if (Array.isArray(o.order)) { const pri = o.order.map(i => routes.find(x => x.i === i)).filter(Boolean); routes = pri.concat(routes.filter(x => !pri.includes(x))); }
   if (!routes.length) throw new Error('Chưa có API key AI. Vào tab Cài đặt → AI để nhập key.');
   const errs = [];
   for (const { r, i } of routes) {
     // mỗi tuyến thử tối đa 3 lần khi mạng chập chờn (1,5s → 4s)
-    for (let attempt = 1; attempt <= 3; attempt++) {
+    for (let attempt = 1; attempt <= 2; attempt++) {
       if (signal && signal.aborted) throw new Error('Đã dừng');
       try {
-        const text = await HDA.callRoute(r, messages, signal);
+        const text = await HDA.callRoute(r, messages, signal, { timeoutMs: o.timeoutMs || 60000, onDelta: o.onDelta, effort: o.effort });
         return { text, route: HDA.publicName(i), routeIndex: i };
       } catch (e) {
         if (signal && signal.aborted) throw new Error('Đã dừng');
         if (HDA_TOO_LONG(e)) { const err = new Error('TOO_LONG'); err.tooLong = true; throw err; }
-        const retry = HDA_RETRYABLE(e) && attempt < 3;
+        const timedOut = e.name === 'AbortError' || /quá thời gian/i.test(String(e.message));
+        const retry = !timedOut && HDA_RETRYABLE(e) && attempt < 2;
         if (!retry) { errs.push(HDA.publicName(i) + ': ' + (e.name === 'AbortError' ? 'quá thời gian' : String(e.message || e).slice(0, 120))); break; }
-        HDA.ui && HDA.ui.progress('🔄 Mạng chậm, Huyền kết nối lại… (lần ' + (attempt + 1) + ')');
-        await HDA.sleep(attempt === 1 ? 1500 : 4000);
+        HDA.ui && HDA.ui.progress('🔄 Mạng chậm, Huyền kết nối lại…');
+        await HDA.sleep(1200);
       }
     }
   }
@@ -289,7 +330,7 @@ HDA.loadDataset = async function (name, params, ctx) {
   const date = /^\d{4}-\d{2}-\d{2}$/.test(params.date || '') ? params.date : HDA.ymd(new Date());
   const cacheKey = name + '|' + (def.path.includes('{date}') ? date : '');
   const hit = HDA.cache.get(name);
-  if (hit && hit.key === cacheKey && !params.refresh && Date.now() - hit.at < 120000) return hit;
+  if (hit && hit.key === cacheKey && !params.refresh && Date.now() - hit.at < 600000) return hit;   // dữ liệu nạp giữ 10 phút (hỏi tiếp rất nhanh); "tải lại" để lấy mới
 
   let rows = null, source = '';
   if (def.live === 'orders' && ctx && ctx.liveOrders) {

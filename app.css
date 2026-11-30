@@ -202,3 +202,23 @@ body.show-quote-site .quote-site{transform:none;top:0;height:100%;z-index:60}
 .fc-days label{display:inline-flex}.fc-days input{display:none}
 .fc-days span{border:1.5px solid var(--line);border-radius:10px;padding:7px 11px;font-weight:700;cursor:pointer;background:#fff}
 .fc-days input:checked+span{background:var(--red);border-color:var(--red);color:#fff}
+
+/* ⚡ chữ hiện dần + 📤 chia sẻ Zalo */
+.msg.streaming{opacity:.97}
+.msg .caret{display:inline-block;margin-left:2px;color:var(--red);animation:hdaBlink 1s steps(2) infinite}
+@keyframes hdaBlink{50%{opacity:0}}
+.msg-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.msg-acts button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font-size:13px;cursor:pointer;color:#374151}
+.msg-acts .act-zalo{border-color:#0068ff55;color:#0068ff;font-weight:700}
+.msg-acts button:active{transform:scale(.97)}
+
+/* ⚡ hỏi nhanh */
+.chip.quick{font-weight:600}
+.chip.more{background:#fff7ed;border-color:#fdba74;color:#9a3412}
+.quick-pick{border:1.5px dashed var(--red);max-width:100%}
+.quick-pick .qp-sub{font-size:13px;color:var(--mut);margin:4px 0 6px}
+.quick-pick .qp-search{width:100%;border:1px solid var(--line);border-radius:10px;padding:9px 10px;margin-bottom:8px;font-size:15px;box-sizing:border-box}
+.quick-pick .qp-list,.quick-pick .qp-ky{display:flex;flex-wrap:wrap;gap:6px;max-height:42vh;overflow:auto}
+.quick-pick .ask-opt.typed{border-style:dashed}
+.quick-pick .qp-foot{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.quick-pick .qp-foot button{font-size:12.5px;padding:4px 10px}

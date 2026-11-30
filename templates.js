@@ -45,6 +45,34 @@ const HDA_TEMPLATES = [
   { id: 'dh6', group: '🛒 Khách hàng & đơn hàng', skill: 'bh', title: 'KH bỏ sản phẩm cũ của 1 NV', need: ['NV'],
     text: 'Liệt kê khách hàng của {NV} đã mua kỳ trước nhưng kỳ này bỏ sản phẩm (hoặc chưa đặt gì): tên KH, SĐT, sản phẩm bỏ, sản lượng kỳ trước.{EXCEL}' },
 
+  /* ---------- HỎI NHANH THEO NHÂN VIÊN ---------- */
+  { id: 'kd1', group: '⚡ Hỏi nhanh theo nhân viên', skill: 'bh', title: 'Bạn [Tên] đã lên đơn KH nào trong kỳ?', need: ['NV'],
+    text: 'Hỏi thăm bạn {NV} đã lên đơn cho những khách hàng nào trong kỳ? Liệt kê KH, số đơn, doanh thu, ngày đặt gần nhất; và các KH bạn ấy phụ trách còn CHƯA đặt.{EXCEL}' },
+  { id: 'kd2', group: '⚡ Hỏi nhanh theo nhân viên', skill: 'bh', title: 'KH chưa có đơn trong kỳ của [Tên]', need: ['NV'],
+    text: 'Kiểm tra khách hàng CHƯA CÓ ĐƠN trong kỳ của {NV}: tên KH, người liên hệ, SĐT, lần đặt gần nhất; gợi ý KH cần gọi trước.{EXCEL}' },
+  { id: 'kd3', group: '⚡ Hỏi nhanh theo nhân viên', skill: 'kpi', title: 'Bạn [Tên] lập kế hoạch tuần này thế nào?', need: ['NV'],
+    text: 'Bạn {NV} lập kế hoạch tuần này thế nào? Mục tiêu tuần, công việc theo từng ngày, đã hoàn thành bao nhiêu, có báo cáo cuối tuần chưa, BGĐ đã nhận xét chưa; góp ý cho bạn ấy.' },
+  { id: 'kd4', group: '⚡ Hỏi nhanh theo nhân viên', skill: 'kpi', title: 'Báo cáo tổng kết cuối tháng của [Tên] (để trống tên = tất cả)', need: ['NV', 'KY'],
+    text: 'Báo cáo tổng kết cuối tháng {KY} của {NV}: kết quả từng đầu việc so với mục tiêu, tỉ lệ đạt, trạng thái báo cáo, nhận xét của Huyền/BGĐ, góp ý và đề xuất xử lý.{EXCEL}' },
+
+  /* ---------- KẾ HOẠCH THÁNG · BÁO CÁO TỔNG KẾT · BGĐ (Huyền tự vào, tự bấm, xuất file) ---------- */
+  { id: 'kt1', group: '📊 Kế hoạch tháng & báo cáo tổng kết', skill: 'kpi', title: 'Kiểm tra kế hoạch của 1 NV trong tháng', need: ['NV', 'KY'],
+    text: 'Kiểm tra kế hoạch của nhân viên {NV} {KY}: số kế hoạch tuần đã lập, tuần nào thiếu báo cáo cuối tuần, có kế hoạch tháng chưa, tỉ lệ hoàn thành công việc, BGĐ đã đánh giá chưa, báo cáo tổng kết tháng. Nêu điểm cần nhắc và góp ý.{EXCEL}' },
+  { id: 'kt2', group: '📊 Kế hoạch tháng & báo cáo tổng kết', skill: 'kpi', title: 'Bảng KIỂM TRA KẾ HOẠCH tất cả NV (xuất Excel)', need: ['KY'],
+    text: 'Lập bảng kiểm tra kế hoạch của TẤT CẢ nhân viên {KY} (KH tuần đã lập, báo cáo cuối tuần, KH tháng, tỉ lệ hoàn thành, BGĐ đánh giá, báo cáo tháng, cần nhắc) và xuất file Excel.' },
+  { id: 'kt3', group: '📊 Kế hoạch tháng & báo cáo tổng kết', skill: 'kpi', title: 'BẢNG BÁO CÁO TỔNG KẾT THÁNG của NV (xuất Excel)', need: ['KY'],
+    text: 'Tổng hợp BẢNG BÁO CÁO TỔNG KẾT THÁNG {KY} của từng nhân viên (tên báo cáo, trạng thái, số đầu việc, tỉ lệ đạt, tóm tắt) kèm nhận xét chung, và xuất file Excel.' },
+  { id: 'kt4', group: '📊 Kế hoạch tháng & báo cáo tổng kết', skill: 'kpi', title: 'Báo cáo tổng kết tháng → file WORD', need: ['KY'],
+    text: 'Tổng hợp báo cáo tổng kết tháng {KY} của các nhân viên thành file WORD: tổng quan, bảng tổng hợp từng NV, điểm mạnh, tồn tại, đề xuất hướng xử lý tháng tới.' },
+  { id: 'kt5', group: '📊 Kế hoạch tháng & báo cáo tổng kết', skill: 'kpi', title: 'Báo cáo tổng kết tháng → SLIDE trình chiếu', need: ['KY'],
+    text: 'Làm file SLIDE PowerPoint báo cáo tổng kết tháng {KY} để họp: slide chỉ số chính, kết quả từng nhân viên, bảng kiểm tra kế hoạch, điểm mạnh, tồn tại, kế hoạch hành động tháng tới.' },
+  { id: 'kt6', group: '📊 Kế hoạch tháng & báo cáo tổng kết', skill: 'kpi', title: 'BẢNG PHÂN TÍCH KẾ HOẠCH TỪ BGĐ → PDF', need: ['KY'],
+    text: 'Lấy bảng phân tích kế hoạch từ Ban Giám đốc {KY} (bản Huyền-BGĐ đã lưu), tóm tắt các ý chính theo bộ phận/nhân viên và xuất file PDF.' },
+  { id: 'kt7', group: '📊 Kế hoạch tháng & báo cáo tổng kết', skill: 'kpi', title: 'Tự BẤM phân tích kế hoạch BGĐ MỚI + xuất PDF', need: ['KY'],
+    text: 'Vào Kế hoạch & Báo cáo, tự bấm Ban Giám đốc · Phân tích tổng hợp kế hoạch tuần, nạp dữ liệu đúng kỳ và cho Huyền phân tích MỚI {KY} (refresh), chờ lưu xong rồi tóm tắt kết quả và xuất file PDF.' },
+  { id: 'kt8', group: '📊 Kế hoạch tháng & báo cáo tổng kết', skill: 'kpi', title: 'Báo cáo tháng của 1 NV + nhận xét BGĐ', need: ['NV', 'KY'],
+    text: 'Xem báo cáo tổng kết tháng {KY} của nhân viên {NV}: kết quả từng đầu việc so với mục tiêu, nhận xét của Huyền/BGĐ, góp ý và đề xuất xử lý.{EXCEL}' },
+
   /* ---------- KHUYẾN MẠI ---------- */
   { id: 'km1', group: '🎁 Khuyến mại & chính sách', skill: 'bh', title: 'Chương trình khuyến mại đang chạy', need: [],
     text: 'Liệt kê các chương trình khuyến mại / chính sách sản phẩm ĐANG CHẠY hôm nay: tên chương trình, sản phẩm/nhóm áp dụng, đối tượng khách hàng, % chiết khấu, số lượng tối thiểu, thời gian bắt đầu – kết thúc; kèm các chương trình sắp chạy.{EXCEL}' },

@@ -3,7 +3,7 @@
  * Chỉ làm những gì người dùng làm bằng tay: đăng nhập, mở module, bấm, nhập, lọc, đọc.
  * Không ghi/xóa dữ liệu Firebase. */
 (function () {
-  if (window.__HDA__ && window.__HDA__.v === 6) return;
+  if (window.__HDA__ && window.__HDA__.v === 7) return;
 
   const norm = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -364,12 +364,12 @@
 
   /** Chờ trên màn hình module xuất hiện (hoặc biến mất) một dòng chữ. */
   async function waitFor(text, gone, ms) {
-    const q = norm(text); const end = Date.now() + Math.min(Number(ms) || 30000, 600000);
+    const qs = String(text || '').split('||').map(norm).filter(Boolean); const end = Date.now() + Math.min(Number(ms) || 30000, 600000);
     while (Date.now() < end) {
       const d = activeDoc();
       const t = norm(d && d.body ? d.body.innerText : '');
-      const has = !!q && t.includes(q);
-      if (gone ? !has : has) return { ok: true, found: !gone, waitedMs: Date.now() - (end - Math.min(Number(ms) || 30000, 600000)) };
+      const hit = qs.find(q => t.includes(q)); const has = !!hit;
+      if (gone ? !has : has) return { ok: true, found: !gone, matched: hit || '', waitedMs: Date.now() - (end - Math.min(Number(ms) || 30000, 600000)) };
       await sleep(1200);
     }
     return { ok: false, error: (gone ? 'Chữ "' + text + '" vẫn còn' : 'Chưa thấy chữ "' + text + '"') + ' sau ' + Math.round((Number(ms) || 30000) / 1000) + ' giây' };
@@ -386,5 +386,13 @@
     return { ok: true, clicked: done };
   }
 
-  window.__HDA__ = { v: 6, clickAll, moduleVar, waitFor, ordersEnsureStaff, probe, unlock, frameUnlock, openModule, read, click, fill, ordersData, ordersFilterStaff, ordersShowOnly };
+  /** Tự đồng ý hộp xác nhận (confirm) của màn hình đang mở trong một khoảng ngắn — chỉ dùng cho bước Huyền phân tích lại theo yêu cầu. */
+  function autoConfirm(ms) {
+    const d = activeDoc(); const w = (d && d.defaultView) || window;
+    if (!w.__hdaConfirm) w.__hdaConfirm = w.confirm;
+    w.confirm = () => true;
+    setTimeout(() => { if (w.__hdaConfirm) { w.confirm = w.__hdaConfirm; w.__hdaConfirm = null; } }, Math.min(Number(ms) || 15000, 60000));
+    return { ok: true };
+  }
+  window.__HDA__ = { v: 7, autoConfirm, clickAll, moduleVar, waitFor, ordersEnsureStaff, probe, unlock, frameUnlock, openModule, read, click, fill, ordersData, ordersFilterStaff, ordersShowOnly };
 })();

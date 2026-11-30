@@ -176,7 +176,7 @@
   }
   HDA.onFile = f => {
     const d = document.createElement('div'); d.className = 'file';
-    d.textContent = '📗 Đã tải về: ' + f.filename + ' · ' + f.rows + ' dòng';
+    d.textContent = ({ pptx: '📊', docx: '📘', pdf: '📕' }[f.kind] || '📗') + ' Đã tải về: ' + f.filename + ' · ' + (f.label || (f.rows + ' dòng'));
     const lf = window.HDA_LAST_FILE;
     if (lf && lf.filename === f.filename) {
       // điện thoại: bấm để mở / chia sẻ (Zalo, Lưu vào Tệp…)
@@ -250,20 +250,31 @@
     if (opts.label) addStep(box, opts.label);
     const ui = {
       progress: t => addStep(box, HDA.sanitize(t), true),
-      step: t => { if (show) addStep(box, HDA.sanitize(t)); }
+      step: t => { if (show) addStep(box, HDA.sanitize(t)); },
+      // ⚡ hiện chữ dần khi AI đang viết câu trả lời
+      stream: t => {
+        if (!t) return;
+        if (!live) { live = document.createElement('div'); live.className = 'msg bot streaming'; msgs.appendChild(live); }
+        const now = Date.now(); if (now - liveAt < 120 && t.length - liveLen < 400) return; liveAt = now; liveLen = t.length;
+        live.innerHTML = md(t) + '<span class="caret">▍</span>'; scroll();
+      }
     };
+    let live = null, liveAt = 0, liveLen = 0;
+    const dropLive = () => { if (live) { live.remove(); live = null; } };
     const t0 = Date.now();
     try {
       const r = await HDA.runAgent(q, prior, state.skill, ui, state.ctl.signal);
       if (!show) box.remove(); else { box.querySelectorAll('div').forEach(x => { if (/suy nghĩ|kết nối lại|rút gọn|Đang chờ/.test(x.textContent)) x.remove(); }); box.querySelectorAll('.now').forEach(x => x.classList.remove('now')); if (!box.children.length) box.remove(); }
       const meta = 'Huyền 6.1 · ' + Math.round((Date.now() - t0) / 1000) + 's';
-      if (r.ask) { addAsk(r, q); state.history.push({ role: 'assistant', text: r.ask, ask: true, options: r.options, q, meta }); return r; }
+      if (r.ask) { dropLive(); addAsk(r, q); state.history.push({ role: 'assistant', text: r.ask, ask: true, options: r.options, q, meta }); return r; }
       const text = HDA.sanitize(r.text);
+      dropLive();
       addMsg('bot', text, meta);
       state.history.push({ role: 'assistant', text, meta });
       return r;
     } catch (e) {
       box.querySelectorAll('.now').forEach(x => x.classList.remove('now'));
+      dropLive();
       const t = '⚠️ ' + HDA.sanitize(e.message || e);
       addMsg('bot', t, '', true);
       state.history.push({ role: 'assistant', text: t, err: true });

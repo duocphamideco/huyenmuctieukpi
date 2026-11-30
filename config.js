@@ -89,6 +89,13 @@ Object.assign(HDA_DATASETS, {
   executive_reviews: { skill: 'kpi', db: 'kehoach', path: 'huyen_executive_reviews_v1', flatten: 'nested2',
     desc: 'Kế hoạch & Báo cáo · CÁC BẢN "Huyền phân tích tổng hợp kế hoạch tuần" của BGĐ đã lưu: month, _key, name, report (nội dung phân tích), createdAt, scope…' }
 });
+Object.assign(HDA_DATASETS, {
+  monthly_reports_nv: { skill: 'kpi', db: 'kehoach', path: 'ideco_monthly_agent_v1',
+    desc: 'BÁO CÁO TỔNG KẾT THÁNG của từng NV (Kế hoạch & Báo cáo → Tổng hợp báo cáo tháng): reportName, employeeName, department, month "YYYY-MM", report (nội dung tổng hợp), rows[{work, target (mục tiêu), actual (kết quả thực tế), status (mức thực hiện), sources}], goalAudit[{weekName, objective, planAlignmentScore, reportAlignmentScore, achievementScore, status, evidence}], status draft/confirmed, updatedAt. Bảng tổng hợp: H.monthlyReportTable(DATA.monthly_reports_nv, "YYYY-MM").' },
+  monthly_report_reviews: { skill: 'kpi', db: 'kehoach', path: 'ideco_monthly_voice_agent_results_v1',
+    desc: 'NHẬN XÉT / ĐÁNH GIÁ của Huyền-BGĐ cho từng báo cáo tháng (key = reportKey): analysisCompleted, completedAt, nội dung nhận xét…' }
+});
+HDA_DATASETS.monthly_plans.desc = 'KẾ HOẠCH THÁNG (4 tuần) của từng NV: month "YYYY-MM", employeeName, department, status, weeks[{weekNo, startDate, endDate, objective, tasks[]}]. Tóm tắt: H.monthlyPlanSummary(p). Kiểm tra đủ/thiếu kế hoạch cả tháng: H.planCheck(DATA.weekly_plans, DATA.monthly_plans, "YYYY-MM", DATA.monthly_reports_nv).';
 HDA_DATASETS.weekly_plans.desc = 'Kế hoạch TUẦN của từng nhân viên: employeeName, department, creationDate, objective (mục tiêu tuần), days{Thứ…:{tasks:[{name, expectedResult, isCompleted, isContinued, feedback, startDate, endDate}]}}, report (BÁO CÁO CUỐI TUẦN của NV), directorEvaluation (nhận xét BGĐ), directorRating, evaluationStatus, savedReports. Dùng H.planSummary(plan) để tóm tắt.';
 HDA_DATASETS.gdkh_customers.desc += ' Lịch hẹn: appointments[{id,date "YYYY-MM-DD",time,content,isCompleted}] — dùng H.appointments(DATA.gdkh_customers) để có danh sách phẳng kèm KH + NV.';
 
@@ -128,6 +135,7 @@ WEBSITE HOẠT ĐỘNG BH (skill bh):
 • 06 period-end: "KPI Analytics Pro" — nút tính toán, "Phân tích AI", "KH Ưu tiên", "Lưu toàn bộ". Biến: currentRevenueByEmployee, previousRevenueByEmployee, customerRevenueData, totalCurrent, totalPrevious, totalGrowth, topEmployee, lowestEmployee.
 WEBSITE MỤC TIÊU KPI (skill kpi):
 • apps/KE_HOACH.html (Kế hoạch & Báo cáo): xem kế hoạch tuần từng NV (dataset weekly_plans). PHÂN TÍCH KẾ HOẠCH TUẦN BGĐ: click "Ban Giám đốc · Phân tích tổng hợp kế hoạch tuần" → hiện hộp "Mật khẩu Ban Giám đốc" → gọi tool unlock → chọn Kỳ/Tuần nếu người dùng nói → click "1. Nạp dữ liệu đúng kỳ" → wait đến khi có chữ "Đã nạp" → click "2. Huyền phân tích tổng hợp kế hoạch tuần" → wait (tối đa 300 giây) đến khi xuất hiện "Bản phân tích đã lưu" hoặc "Kết quả đã gắn với bản lưu Firebase" → read để lấy kết quả. Hệ thống TỰ LƯU sau khi phân tích; nếu thấy "Chưa xác nhận lưu Firebase" thì click "Thử lưu kết quả". Bản đã lưu: dataset executive_reviews hoặc click "📖 Xem lại". Bảng công khai: "📖 Bảng phân tích kế hoạch từ BGĐ".
+• NHANH & CHÍNH XÁC (ưu tiên đọc dữ liệu, không cần bấm màn hình): KIỂM TRA KẾ HOẠCH NV → load weekly_plans + monthly_plans + monthly_reports_nv rồi js H.planCheck(...) (1 NV: lọc theo tên gần đúng H.find). BÁO CÁO TỔNG KẾT THÁNG → load monthly_reports_nv (+ monthly_report_reviews) rồi js H.monthlyReportTable(...). PHÂN TÍCH KẾ HOẠCH BGĐ → tool bgd_analyze (tự lấy bản đã lưu; refresh:true mới tự bấm phân tích lại trên website, tốn vài phút). Người dùng muốn file → excel / doc (pptx, docx, pdf).
 • apps/BAO_CAO_GIAO_DICH_KH.html: khai báo giao dịch + lịch hẹn KH (dataset gdkh_customers).
 • apps/KPI_TO_CHUC.html: "📊 BẢNG ĐÁNH GIÁ", "👔 Chế độ Ban Giám Đốc — Duyệt KPI theo kỳ", "🔍 Xem KPI kỳ này" (dataset kpi_boards, kpi_reviews).
 • apps/MUC_TIEU_KINH_DOANH.html: mục tiêu kinh doanh; apps/AI_AGENT_KE_HOACH_BAO_CAO_V17.html: Trung tâm AI Agent (cần mật khẩu quản trị).

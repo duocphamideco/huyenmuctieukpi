@@ -106,6 +106,46 @@ const H = {
       directorEvaluation: p && p.directorEvaluation, directorRating: p && p.directorRating, evaluationStatus: p && p.evaluationStatus,
       taskList: tasks.map(t => ({ day: t.day, name: t.name, expected: t.expectedResult, done: !!t.isCompleted, continued: !!t.isContinued, feedback: t.feedback || '' })) };
   },
+  /** Kế hoạch THÁNG (4 tuần) của 1 NV → tóm tắt. */
+  monthlyPlanSummary(p) {
+    const weeks = (p && Array.isArray(p.weeks)) ? p.weeks : [];
+    const tasks = []; weeks.forEach(w => (w.tasks || []).forEach(t => tasks.push(Object.assign({ week: w.weekNo }, t))));
+    const done = tasks.filter(t => t.isCompleted || (/hoan thanh|xong|dat/.test(H.norm(t.status || '')) && !/chua|khong/.test(H.norm(t.status || '')))).length;
+    return { employee: p && p.employeeName, department: p && p.department, month: p && p.month, status: p && p.status, weeks: weeks.length,
+      objectives: weeks.map(w => 'Tuần ' + w.weekNo + ': ' + (w.objective || '(chưa ghi)')).join(' | '), tasks: tasks.length, completed: done,
+      completionRate: tasks.length ? Math.round(done / tasks.length * 100) : 0, updatedAt: p && p.updatedAt };
+  },
+  /** BẢNG BÁO CÁO TỔNG KẾT THÁNG: mỗi báo cáo tháng của NV → 1 dòng (dataset monthly_reports_nv). month 'YYYY-MM' (bỏ trống = tất cả). */
+  monthlyReportTable(reports, month) {
+    return (reports || []).filter(r => r && (!month || String(r.month || '').slice(0, 7) === month)).map(r => {
+      const rows = Array.isArray(r.rows) ? r.rows : [];
+      const ok = rows.filter(x => { const t = H.norm(x && x.status); return /hoan thanh|dat|vuot|tot/.test(t) && !/chua|khong|cham|that bai/.test(t); }).length;
+      return { 'Nhân viên': r.employeeName || '', 'Bộ phận': r.department || '', 'Tháng': r.month || '', 'Tên báo cáo': r.reportName || '',
+        'Trạng thái': r.status === 'confirmed' ? 'Đã xác nhận' : 'Bản nháp', 'Số đầu việc': rows.length, 'Đạt / hoàn thành': ok,
+        'Tỉ lệ đạt (%)': rows.length ? Math.round(ok / rows.length * 100) : '', 'Tóm tắt': String(r.report || '').replace(/\s+/g, ' ').slice(0, 400),
+        'Cập nhật': String(r.updatedAt || r.createdAt || '').slice(0, 10) };
+    }).sort((a, b) => String(a['Nhân viên']).localeCompare(String(b['Nhân viên']), 'vi'));
+  },
+  /** KIỂM TRA KẾ HOẠCH theo NV trong tháng: kế hoạch tuần + báo cáo cuối tuần + kế hoạch tháng + báo cáo tháng + đánh giá BGĐ. */
+  planCheck(weekly, monthly, month, monthlyReports) {
+    const m = month || H.ymd(new Date()).slice(0, 7), by = {};
+    const get = (n, d) => { const k = H.norm(n || '(chưa ghi tên)'); return by[k] || (by[k] = { 'Nhân viên': n || '(chưa ghi tên)', 'Bộ phận': d || '', 'KH tuần đã lập': 0, 'Tuần có báo cáo cuối tuần': 0, 'Số việc tuần': 0, 'Việc hoàn thành': 0, 'Tỉ lệ hoàn thành (%)': 0, 'BGĐ đã đánh giá': 0, 'Có KH tháng': 'Chưa', 'Việc KH tháng': 0, 'Báo cáo tháng': 'Chưa có', _r: [] }); };
+    (weekly || []).forEach(p => {
+      const d = H.dayOf(p.weekStart || p.creationDate || p.createdAt); if (!d || d.slice(0, 7) !== m) return;
+      const s = H.planSummary(p), e = get(p.employeeName, p.department);
+      e['KH tuần đã lập']++; if (String(p.report || '').trim()) e['Tuần có báo cáo cuối tuần']++;
+      e['Số việc tuần'] += s.tasks; e['Việc hoàn thành'] += s.completed;
+      if (p.directorEvaluation || p.directorRating) { e['BGĐ đã đánh giá']++; if (p.directorRating) e._r.push(Number(p.directorRating) || 0); }
+    });
+    (monthly || []).forEach(p => { if (String(p.month || '').slice(0, 7) !== m) return; const s = H.monthlyPlanSummary(p), e = get(p.employeeName, p.department); e['Có KH tháng'] = 'Có'; e['Việc KH tháng'] += s.tasks; });
+    (monthlyReports || []).forEach(r => { if (String(r.month || '').slice(0, 7) !== m) return; const e = get(r.employeeName, r.department); e['Báo cáo tháng'] = r.status === 'confirmed' ? 'Đã xác nhận' : 'Bản nháp'; });
+    return Object.values(by).map(e => {
+      e['Tỉ lệ hoàn thành (%)'] = e['Số việc tuần'] ? Math.round(e['Việc hoàn thành'] / e['Số việc tuần'] * 100) : 0;
+      e['Điểm BGĐ TB'] = e._r.length ? Math.round(e._r.reduce((a, b) => a + b, 0) / e._r.length * 10) / 10 : '';
+      const miss = []; if (e['KH tuần đã lập'] < 4) miss.push('thiếu KH tuần (' + e['KH tuần đã lập'] + '/4)'); if (e['Tuần có báo cáo cuối tuần'] < e['KH tuần đã lập']) miss.push('thiếu báo cáo cuối tuần'); if (e['Có KH tháng'] === 'Chưa') miss.push('chưa lập KH tháng'); if (e['Báo cáo tháng'] === 'Chưa có') miss.push('chưa có báo cáo tháng');
+      e['Cần nhắc'] = miss.join('; ') || 'Đầy đủ'; delete e._r; return e;
+    }).sort((a, b) => String(a['Nhân viên']).localeCompare(String(b['Nhân viên']), 'vi'));
+  },
   /** Tuần (thứ Hai) của 1 ngày → 'YYYY-MM-DD' */
   weekOf(v) { const d0 = H.dayOf(v); if (!d0) return ''; const d = new Date(d0 + 'T00:00:00'); const k = (d.getDay() + 6) % 7; d.setDate(d.getDate() - k); return H.ymd(d); },
   monthOf(v) { const d = H.dayOf(v); return d ? d.slice(0, 7) : ''; },
