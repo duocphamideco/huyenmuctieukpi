@@ -249,3 +249,12 @@ body.show-quote-site .quote-site{transform:none;top:0;height:100%;z-index:60}
 .rmd-cfgview{font-size:14px;line-height:1.55;background:#f8fafc;border-radius:10px;padding:8px 10px}
 .rmd-cfgview p{margin:4px 0}
 @media (max-width:440px){.top .brand{display:none}}
+/* 1.0.13 — thông báo khi mở */
+.rmd-pop{position:fixed;inset:0;background:rgba(15,23,42,.5);display:flex;align-items:center;justify-content:center;z-index:9999;padding:18px}
+.rmd-pop-card{background:#fff;border-radius:20px;padding:22px 18px 18px;max-width:420px;width:100%;box-shadow:0 20px 50px rgba(0,0,0,.3);text-align:center;animation:rmdIn .25s ease-out}
+.rmd-pop-ic{font-size:46px;line-height:1}
+.rmd-pop-card h3{margin:10px 0 8px;font-size:19px}
+.rmd-pop-body{font-size:16px;color:#374151;line-height:1.5}
+.rmd-pop-acts{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.rmd-pop-acts button{font-size:16px;padding:12px}
+@keyframes rmdIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}

@@ -71,6 +71,7 @@
         <label class="lbl">Lần/KH/tháng <input id="rmdPerMonth" type="number" min="1" max="10"></label>
       </div>
       <label class="lbl">Không nhắc KH có tên chứa <input id="rmdExName"></label>
+      <label class="lbl">👤 Ẩn khỏi danh sách nhân viên (không phải NV kinh doanh / đã nghỉ) <input id="rmdHidden"></label>
       <div class="row wrap end"><button id="rmdCfgSave" class="primary">💾 Lưu cho mọi máy</button></div>
       <p class="muted" id="rmdCfgMsg"></p>
     </div>
@@ -113,7 +114,7 @@
     $('#rmdSendA').checked = cfg.sendA; $('#rmdSendB').checked = cfg.sendB; $('#rmdTplA').value = cfg.templateA; $('#rmdTplB').value = cfg.templateB;
     const box = $('#rmdSlots'); box.innerHTML = ''; cfg.slots.forEach(s => box.appendChild(slotRow(s)));
     $('#rmdSkipSun').checked = cfg.skipSunday; $('#rmdWinFrom').value = cfg.windowFrom.padStart(5, '0'); $('#rmdWinTo').value = cfg.windowTo.padStart(5, '0');
-    $('#rmdPerDay').value = cfg.perDay; $('#rmdPerMonth').value = cfg.perMonth; $('#rmdExName').value = cfg.excludeNames;
+    $('#rmdPerDay').value = cfg.perDay; $('#rmdPerMonth').value = cfg.perMonth; $('#rmdExName').value = cfg.excludeNames; $('#rmdHidden').value = cfg.hiddenStaff;
   }
   $('#rmdPinBtn').onclick = async () => {
     const v = $('#rmdPin').value;
@@ -136,7 +137,7 @@
     const c = RMD.normalize(Object.assign({}, cfg, {
       sendA: $('#rmdSendA').checked, sendB: $('#rmdSendB').checked, templateA: $('#rmdTplA').value.trim(), templateB: $('#rmdTplB').value.trim(), slots,
       skipSunday: $('#rmdSkipSun').checked, windowFrom: $('#rmdWinFrom').value, windowTo: $('#rmdWinTo').value,
-      perDay: +$('#rmdPerDay').value, perMonth: +$('#rmdPerMonth').value, excludeNames: $('#rmdExName').value
+      perDay: +$('#rmdPerDay').value, perMonth: +$('#rmdPerMonth').value, excludeNames: $('#rmdExName').value, hiddenStaff: $('#rmdHidden').value
     }));
     c.updatedAt = Date.now();
     $('#rmdCfgMsg').textContent = '⏳ Đang lưu…';
@@ -150,7 +151,8 @@
   async function fillStaffList() {
     const names = new Set();
     try { HDA.toRows(await HDA.fbGet('kehoach', 'settings/officialEmployeesGlobalV3')).forEach(r => { const n = r.employeeName || r.name || (typeof r.value === 'string' ? r.value : ''); if (n) names.add(String(n).trim()); }); } catch (e) {}
-    $('#rmdStaffList').innerHTML = [...names].sort((a, b) => a.localeCompare(b, 'vi')).map(n => '<option value="' + esc(n) + '">').join('');
+    const hid = RMD.hiddenSet(cfg);
+    $('#rmdStaffList').innerHTML = [...names].filter(n => !RMD.isHidden(n, hid)).sort((a, b) => a.localeCompare(b, 'vi')).map(n => '<option value="' + esc(n) + '">').join('');
   }
   const staff = () => $('#rmdStaff').value.trim();
   $('#rmdStaffSave').onclick = async () => {
@@ -266,6 +268,54 @@
     tab.click(); doPreview();
     return true;
   };
+
+  /* ---------------- 👤 ẩn tên không phải NV kinh doanh ---------------- */
+  HDA.staffFilter = name => !RMD.isHidden(name, RMD.hiddenSet(cfg));
+  if (typeof HDA.currentStaff === 'function' && !HDA.currentStaff.__rmd) {
+    const orig = HDA.currentStaff;
+    HDA.currentStaff = async function (r) { const l = await orig.call(HDA, r); return (l || []).filter(HDA.staffFilter); };
+    HDA.currentStaff.__rmd = true;
+  }
+
+  /* ---------------- 🔔 mở ứng dụng → Huyền tự bật thông báo nhắc ---------------- */
+  const K_HANDLED = 'hda_rmd_mobile_handled_v1', K_SNOOZE = 'hda_rmd_mobile_snooze_v1', K_SETUP = 'hda_rmd_mobile_setup_v1';
+  const lget = async k => (await chrome.storage.local.get(k))[k];
+  function popup(icon, title, html, buttons) {
+    const old = document.getElementById('rmdPop'); if (old) old.remove();
+    const d = document.createElement('div'); d.id = 'rmdPop'; d.className = 'rmd-pop';
+    d.innerHTML = '<div class="rmd-pop-card"><div class="rmd-pop-ic">' + icon + '</div><h3>' + title + '</h3><div class="rmd-pop-body">' + html + '</div><div class="rmd-pop-acts"></div></div>';
+    const acts = d.querySelector('.rmd-pop-acts');
+    buttons.forEach(b => { const x = document.createElement('button'); x.className = b.primary ? 'primary' : 'ghost'; x.textContent = b.label; x.onclick = async () => { d.remove(); if (b.run) await b.run(); }; acts.appendChild(x); });
+    document.body.appendChild(d);
+  }
+  async function onOpenCheck(first) {
+    const gate = $('#loginGate');
+    if (gate && !gate.hidden) { const ob = new MutationObserver(() => { if (gate.hidden) { ob.disconnect(); setTimeout(() => onOpenCheck(first), 1200); } }); ob.observe(gate, { attributes: true, attributeFilter: ['hidden'] }); return; }
+    if (document.getElementById('rmdPop') || walk) return;
+    const st = await lget(K_STAFF), now = Date.now();
+    if (!st) {
+      const seen = await lget(K_SETUP), today = RMD.ymd(new Date());
+      if (!first || seen === today || seen === 'never') return;
+      await chrome.storage.local.set({ [K_SETUP]: today });
+      return popup('📨', 'Mới: Huyền nhắc KH đặt hàng qua Zalo', 'Chọn <b>tên của bạn</b> để Huyền lọc KH chưa đặt hàng và soạn sẵn tin nhắc — bấm 1 lần là mở đúng chat Zalo của KH.',
+        [{ label: '⚙️ Thiết lập ngay', primary: true, run: () => { tab.click(); setTimeout(() => $('#rmdStaff').focus(), 200); } }, { label: 'Để sau' },
+         { label: 'Không hỏi lại', run: () => chrome.storage.local.set({ [K_SETUP]: 'never' }) }]);
+    }
+    await loadCfg();
+    const last = RMD.lastSlot(cfg, now), handled = Number(await lget(K_HANDLED) || 0), snooze = Number(await lget(K_SNOOZE) || 0);
+    if (!last || now - last > 3 * 86400000 || handled >= last || now < snooze) return;
+    $('#rmdStaff').value = st;
+    await doPreview();
+    const left = list ? list.targets.filter(t => !t.state).length : 0;
+    if (list && !left) { await chrome.storage.local.set({ [K_HANDLED]: last }); return; }
+    popup('🗓️', 'Đến lịch nhắc KH đặt hàng', 'Lịch <b>' + RMD.when(last) + '</b>. Huyền lọc thấy <b>' + left + ' KH</b> của bạn chưa đặt hàng tháng này, tin nhắn đã soạn sẵn.',
+      [{ label: '▶ Gửi lần lượt', primary: true, run: async () => { await chrome.storage.local.set({ [K_HANDLED]: last }); tab.click(); walk = { i: 0, opened: false }; walkPaint(); } },
+       { label: 'Để sau 2 giờ', run: () => chrome.storage.local.set({ [K_SNOOZE]: now + 7200000 }) },
+       { label: 'Đã nhắc rồi', run: () => chrome.storage.local.set({ [K_HANDLED]: last }) }]);
+  }
+  setTimeout(() => onOpenCheck(true), 1800);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && !walk) onOpenCheck(false); });
+  setInterval(() => onOpenCheck(false), 30 * 60000);
 
   /* ---------------- khởi động ---------------- */
   (async () => {

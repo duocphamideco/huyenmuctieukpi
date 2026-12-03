@@ -1,4 +1,4 @@
-# HUYỀN QUẢN LÝ KPI - KHÁCH HÀNG · bản điện thoại (v1.0.12)
+# HUYỀN QUẢN LÝ KPI - KHÁCH HÀNG · bản điện thoại (v1.0.13)
 
 Ứng dụng web cài lên màn hình chính (PWA), chạy trên **Chrome Android** và **Safari iPhone/iPad**.
 Dùng chung lõi với bản máy tính (Huyền KPI 1.5.0 trong IDECO SUITE).
@@ -73,6 +73,11 @@ Biểu tượng logo IDECO xuất hiện trên màn hình chính, mở ra toàn 
 - Dùng **chung sổ "đã nhắc"** với máy tính: KH đã nhắc trên điện thoại thì máy tính không nhắc lại, và ngược lại.
 - **Tự gửi ngầm theo lịch** (ngày/giờ tùy chọn) chạy trên **máy tính** (IDECO SUITE 1.0.99 + Zalo Web). Mẫu tin và lịch sửa được ngay trên điện thoại (mật khẩu Cài đặt), lưu chung mọi máy.
 - Hỏi trong Chat *"nhắc Zalo KH chưa đặt hàng"* → tự chuyển sang tab 📨 Nhắc.
+
+## 3i. 🔔 Huyền tự nhắc khi mở ứng dụng · 👤 Ẩn tên không phải NV (mới 1.0.13)
+- Mở ứng dụng vào ngày nhắc (mặc định 5 & 15, theo lịch chung) → Huyền tự lọc KH của bạn và hiện bảng: **▶ Gửi lần lượt / Để sau 2 giờ / Đã nhắc rồi**. Quay lại ứng dụng hoặc mở cả ngày → 30 phút Huyền kiểm tra lại.
+- Trên điện thoại, Huyền **tự chuyển sang Zalo đúng khung chat của KH** và đã chép sẵn tin; anh/chị chỉ cần **Dán → Gửi** (Android/iPhone không cho ứng dụng tự bấm Gửi trong Zalo). Muốn gửi tự động 100% thì dùng máy tính có IDECO SUITE.
+- Tên không phải NV kinh doanh (mặc định *Hoàng Trung Thuần*) bị ẩn khỏi danh sách chọn nhân viên. Sửa ở 📨 Nhắc → Mẫu tin · Lịch (mật khẩu Cài đặt) → ô "Ẩn khỏi danh sách nhân viên".
 
 ## 4. Lưu ý
 - Khi Huyền đang làm, giữ màn hình sáng và không chuyển sang app khác. iPhone/Android sẽ tạm dừng trang khi khóa máy.

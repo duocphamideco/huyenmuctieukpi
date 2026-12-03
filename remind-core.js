@@ -29,6 +29,7 @@
     excludeNotes: 'ngưng, ngừng, dừng hợp tác, đóng cửa, không nhắc',
     skipExcluded: true,              // bỏ KH bị loại ở Module 05
     aiRewrite: false,                // 🧠 Huyền viết lại từng tin cho tự nhiên (tốn credit)
+    hiddenStaff: 'Hoàng Trung Thuần', // ẩn khỏi danh sách nhân viên (không phải NV kinh doanh / đã nghỉ)
     updatedAt: 0
   };
   RMD.normalize = function (raw) {
@@ -299,6 +300,16 @@
     }
     return best;
   };
+  /** Mốc lịch gần nhất đã tới (≤ now), trong 40 ngày qua; null nếu không có. */
+  RMD.lastSlot = function (cfgRaw, now) {
+    now = now == null ? Date.now() : now;
+    let t = now - 40 * 86400000, last = null;
+    for (let i = 0; i < 80; i++) { const n = RMD.nextRun(cfgRaw, t); if (!n || n > now) break; last = n; t = n; }
+    return last;
+  };
+  /** Tên NV có bị ẩn (không phải NV kinh doanh / đã nghỉ)? */
+  RMD.hiddenSet = cfgRaw => new Set(RMD.list(RMD.normalize(cfgRaw).hiddenStaff).map(x => x.replace(/ /g, '')));
+  RMD.isHidden = (name, set) => set.has(RMD.staffBase(name).replace(/ /g, ''));
   RMD.slotText = function (s) {
     s = RMD.cleanSlot(s); if (!s) return '';
     return (s.type === 'week' ? RMD.DOW[s.dow] + ' hằng tuần' : 'Ngày ' + s.day + ' hằng tháng') + ' lúc ' + s.time;

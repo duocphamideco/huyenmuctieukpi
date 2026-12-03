@@ -387,6 +387,8 @@ HDA.loadDataset = async function (name, params, ctx) {
       } catch (e) {}
     }
   }
+  // 1.9.1: ẩn tên không phải NV kinh doanh / đã nghỉ (📨 Nhắc KH → Cài đặt chung → Ẩn khỏi danh sách nhân viên)
+  if (typeof HDA.staffFilter === 'function' && (name === 'staff_official' || name === 'gdkh_staff') && Array.isArray(rows)) rows = rows.filter(r => HDA.staffFilter(r && (r.employeeName || r.name || r.fullName || r.value)));
   const entry = { name, rows, at: Date.now(), source, key: cacheKey };
   HDA.cache.set(name, entry);
   await HDA.sbCall({ cmd: 'set', name, value: rows }, 30000);
