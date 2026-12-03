@@ -1,11 +1,11 @@
-# HUYỀN QUẢN LÝ KPI - KHÁCH HÀNG · bản điện thoại (v1.0.11)
+# HUYỀN QUẢN LÝ KPI - KHÁCH HÀNG · bản điện thoại (v1.0.12)
 
 Ứng dụng web cài lên màn hình chính (PWA), chạy trên **Chrome Android** và **Safari iPhone/iPad**.
 Dùng chung lõi với bản máy tính (Huyền KPI 1.5.0 trong IDECO SUITE).
 
 ## 1. Đưa lên GitHub Pages (làm 1 lần)
 1. Trên GitHub tài khoản **duocphamideco**, tạo kho mới tên **`huyenkpi`** (Public).
-2. Bấm **Add file → Upload files** → **choose your files** → chọn **TẤT CẢ 34 file** trong thư mục `huyenkpi` (từ v1.0.4 không còn thư mục con, logo nằm ngay cạnh `index.html`). Bấm **Commit changes**.
+2. Bấm **Add file → Upload files** → **choose your files** → chọn **TẤT CẢ 36 file** trong thư mục `huyenkpi` (từ v1.0.4 không còn thư mục con, logo nằm ngay cạnh `index.html`). Bấm **Commit changes**.
    - Bản cũ có thư mục `icons/` và `lib/`: nếu chỉ chọn file thì GitHub BỎ QUA thư mục con → thiếu logo → Chrome cài ra chữ "H". Đây là nguyên nhân thường gặp nhất.
    - Kiểm tra: mở https://duocphamideco.github.io/huyenkpi/huyenkpi-icon-512.png phải thấy logo. Nếu thiếu file, khi mở app sẽ hiện khung đỏ "Thiếu file logo trên GitHub".
 3. Vào **Settings → Pages**. Ở mục Source chọn **Deploy from a branch → main → / (root)**, rồi bấm **Save**.
@@ -63,6 +63,16 @@ Biểu tượng logo IDECO xuất hiện trên màn hình chính, mở ra toàn 
 - Hỏi *"Huyền phân tích nhanh cho KH [tên] của [NV]"* → Huyền tự vào Báo cáo giao dịch KH → tab Hệ thống → lọc NV → Xem báo cáo → bấm **Huyền phân tích nha** trên thẻ đúng KH → chờ → đọc lại kết quả trong chat; thêm "nghe" thì bấm **Nghe Huyền góp ý** (audio đã lưu, không tốn credit).
 - Dưới mỗi câu trả lời có **🔊 Nghe**: máy đọc to bằng giọng tiếng Việt (miễn phí). Android chưa có giọng Việt: Cài đặt → Ngôn ngữ → Chuyển văn bản thành giọng nói → cài tiếng Việt.
 - 📋 Mẫu lệnh → nhóm "🗂️ Khai báo giao dịch KH · Huyền phân tích" (6 mẫu) + 2 nút hỏi nhanh mới.
+
+## 3h. 📨 Nhắc KH đặt hàng qua Zalo (mới 1.0.12)
+- Tab **📨 Nhắc** → ô **Điện thoại này của nhân viên** chọn tên mình → 💾 Lưu.
+- **👀 Lọc KH cần nhắc**: Huyền tự đọc dữ liệu (không mở website), lọc KH của bạn chưa đặt hàng tháng này:
+  **A** = tháng trước có đơn (tin nêu SP hay lấy) · **B** = tháng trước cũng không đặt. Mỗi KH có sẵn tin nhắn theo mẫu.
+- **▶ Gửi lần lượt**: bấm **💬 Chép tin & mở Zalo** → Zalo mở đúng chat KH → giữ ô chat → **Dán** → Gửi → quay lại app,
+  Huyền hỏi "Đã gửi chưa?" → **✅ Đã gửi → KH tiếp**. (Điện thoại không cho ứng dụng tự bấm Gửi trong Zalo.)
+- Dùng **chung sổ "đã nhắc"** với máy tính: KH đã nhắc trên điện thoại thì máy tính không nhắc lại, và ngược lại.
+- **Tự gửi ngầm theo lịch** (ngày/giờ tùy chọn) chạy trên **máy tính** (IDECO SUITE 1.0.99 + Zalo Web). Mẫu tin và lịch sửa được ngay trên điện thoại (mật khẩu Cài đặt), lưu chung mọi máy.
+- Hỏi trong Chat *"nhắc Zalo KH chưa đặt hàng"* → tự chuyển sang tab 📨 Nhắc.
 
 ## 4. Lưu ý
 - Khi Huyền đang làm, giữ màn hình sáng và không chuyển sang app khác. iPhone/Android sẽ tạm dừng trang khi khóa máy.

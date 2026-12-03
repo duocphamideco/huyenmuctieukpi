@@ -291,6 +291,7 @@
   async function send() {
     const q = $('#q').value.trim();
     if (!q || state.busy) return;
+    if (HDA.interceptQuestion && HDA.interceptQuestion(q)) { $('#q').value = ''; return; }   // 📨 Nhắc KH qua Zalo → tab riêng
     if (!state.history.length) msgs.innerHTML = '';
     $('#q').value = '';
     await withBusy(() => runQuestion(q));

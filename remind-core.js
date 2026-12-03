@@ -1,0 +1,323 @@
+/* HUYỀN QUẢN LÝ KPI - KHÁCH HÀNG — 📨 NHẮC KH ĐẶT HÀNG QUA ZALO (lõi dùng chung: nền + giao diện + kiểm thử Node).
+ * Huyền tự âm thầm đọc dữ liệu (Firebase, KHÔNG cần mở website), lọc KH của đúng NV máy này:
+ *   Nhóm A — tháng trước CÓ đơn, tháng này CHƯA đặt  → mẫu tin A (nhắc bổ sung hàng, nêu SP hay lấy)
+ *   Nhóm B — tháng trước cũng KHÔNG đặt, tháng này chưa đặt → mẫu tin B (hỏi thăm, cần hỗ trợ gì)
+ * Không phụ thuộc DOM / chrome — chỉ cần hàm đọc Firebase truyền vào. */
+'use strict';
+(function (G) {
+  const RMD = {};
+
+  /* ===================== MẶC ĐỊNH ===================== */
+  RMD.SHARED_PATH = 'huyenDashboardAgent/remind';          // cấu hình chung mọi máy (CSDL quetbarcode)
+  RMD.SENT_PATH = 'huyenDashboardAgent/remindSent';        // sổ đã nhắc theo tháng (chống gửi trùng giữa các máy)
+  RMD.LOG_PATH = 'huyenDashboardAgent/remindLog';          // nhật ký từng lượt (quản lý xem)
+  RMD.DEFAULTS = {
+    templateA: 'Dạ em chào [người liên hệ] – [tên khách] ạ. Em là [nhân viên] bên Dược phẩm IDECO. Tháng trước nhà thuốc mình có lấy [sản phẩm] bên em, tháng này anh/chị có cần bổ sung hàng không ạ? Anh/chị cần báo giá hay chương trình hỗ trợ nào cứ nhắn em, em gửi ngay ạ. Em cảm ơn anh/chị!',
+    templateB: 'Dạ em chào [người liên hệ] – [tên khách] ạ. Em là [nhân viên] bên Dược phẩm IDECO. Lâu rồi chưa thấy nhà thuốc mình đặt hàng bên em, không biết dạo này anh/chị có cần hỗ trợ gì thêm về sản phẩm, giá hay chính sách không ạ? Em gửi anh/chị báo giá và chương trình mới nhất nếu cần nhé. Em cảm ơn anh/chị!',
+    sendA: true,
+    sendB: true,
+    slots: [{ type: 'month', day: 5, time: '09:00' }, { type: 'month', day: 15, time: '09:00' }],
+    skipSunday: true,                // lịch rơi vào Chủ nhật → dời sang Thứ 2
+    windowFrom: '08:00',             // chỉ gửi trong khung giờ này; hết giờ → gửi tiếp sáng hôm sau
+    windowTo: '17:30',
+    delayMin: 25, delayMax: 45,      // giây nghỉ ngẫu nhiên giữa 2 khách
+    batchSize: 15, batchRest: 180,   // sau mỗi 15 khách nghỉ 3 phút
+    perDay: 80,                      // tối đa khách/ngày/máy (an toàn chống khóa Zalo)
+    perMonth: 2,                     // mỗi KH tối đa 2 lần nhắc/tháng
+    minGapDays: 7,                   // 2 lần nhắc cùng KH cách nhau ít nhất 7 ngày
+    excludeNames: 'Long Châu, Pharmacity, An Khang',
+    excludeNotes: 'ngưng, ngừng, dừng hợp tác, đóng cửa, không nhắc',
+    skipExcluded: true,              // bỏ KH bị loại ở Module 05
+    aiRewrite: false,                // 🧠 Huyền viết lại từng tin cho tự nhiên (tốn credit)
+    updatedAt: 0
+  };
+  RMD.normalize = function (raw) {
+    const d = RMD.DEFAULTS, s = Object.assign({}, d, raw && typeof raw === 'object' ? raw : {});
+    s.slots = (Array.isArray(s.slots) ? s.slots : d.slots).map(RMD.cleanSlot).filter(Boolean);
+    ['delayMin', 'delayMax', 'batchSize', 'batchRest', 'perDay', 'perMonth', 'minGapDays'].forEach(k => { s[k] = Number(s[k]); if (!Number.isFinite(s[k])) s[k] = d[k]; });
+    s.delayMin = clamp(s.delayMin, 8, 300); s.delayMax = clamp(Math.max(s.delayMax, s.delayMin), s.delayMin, 600);
+    s.batchSize = clamp(s.batchSize, 1, 100); s.batchRest = clamp(s.batchRest, 0, 3600);
+    s.perDay = clamp(s.perDay, 1, 300); s.perMonth = clamp(s.perMonth, 1, 10); s.minGapDays = clamp(s.minGapDays, 0, 31);
+    if (!/^\d{1,2}:\d{2}$/.test(s.windowFrom)) s.windowFrom = d.windowFrom;
+    if (!/^\d{1,2}:\d{2}$/.test(s.windowTo)) s.windowTo = d.windowTo;
+    if (!String(s.templateA || '').trim()) s.templateA = d.templateA;
+    if (!String(s.templateB || '').trim()) s.templateB = d.templateB;
+    return s;
+  };
+  RMD.cleanSlot = function (x) {
+    if (!x || typeof x !== 'object') return null;
+    const time = /^(\d{1,2}):(\d{2})$/.exec(String(x.time || '').trim());
+    if (!time || +time[1] > 23 || +time[2] > 59) return null;
+    const t = RMD.pad(+time[1]) + ':' + time[2];
+    if (x.type === 'week') { const w = Number(x.dow); return w >= 0 && w <= 6 ? { type: 'week', dow: w, time: t } : null; }
+    const day = Number(x.day); return day >= 1 && day <= 31 ? { type: 'month', day: Math.floor(day), time: t } : null;
+  };
+
+  /* ===================== TIỆN ÍCH ===================== */
+  const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+  RMD.pad = n => String(n).padStart(2, '0');
+  RMD.norm = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D')
+    .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  RMD.robust = s => RMD.norm(s).replace(/ /g, '');
+  RMD.ymd = d => d.getFullYear() + '-' + RMD.pad(d.getMonth() + 1) + '-' + RMD.pad(d.getDate());
+  RMD.month = d => d.getFullYear() + '-' + RMD.pad(d.getMonth() + 1);
+  RMD.phone = p => { let d = String(p || '').replace(/\D/g, ''); if (d.startsWith('84') && d.length >= 11) d = '0' + d.slice(2); return d; };
+  RMD.validPhone = p => /^0\d{8,10}$/.test(RMD.phone(p));
+  RMD.fbKey = s => String(s || '').replace(/[.#$\[\]\/]/g, '_').slice(0, 200) || '_';
+  RMD.minutes = s => { const x = String(s || '').split(':'); return (+x[0] || 0) * 60 + (+x[1] || 0); };
+  /** Số tiền VN: 1.200.000 / 1,200,000 / 1200000 / số. */
+  RMD.money = v => { if (typeof v === 'number') return Number.isFinite(v) ? v : 0; const t = String(v == null ? '' : v).replace(/[^\d-]/g, ''); return Number(t) || 0; };
+  RMD.rawList = s => String(s || '').split(/[,;\n]+/).map(x => x.trim()).filter(Boolean);
+  RMD.list = s => String(s || '').split(/[,;\n]+/).map(x => RMD.norm(x)).filter(Boolean);
+  RMD.DOW = ['CN', 'Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7'];
+
+  /** Tên NV gốc (bỏ "- Bộ phận"), chuẩn hóa. */
+  RMD.staffBase = s => RMD.norm(String(s || '').split(/\s+[-–|]\s+|\s*\(/)[0]);
+  /** Khóa NV trong sổ "đã nhắc" Firebase (dùng chung máy tính + điện thoại). */
+  RMD.staffKey = s => RMD.fbKey(RMD.staffBase(s).replace(/ /g, '_'));
+  /** KH có thuộc NV đã chọn của máy này? Khớp họ tên đầy đủ, hoặc tên gọi ở cuối ("Phấn" ↔ "Nguyễn Thị Phấn"). */
+  RMD.staffMatch = function (customerStaff, me) {
+    const a = RMD.staffBase(customerStaff), b = RMD.staffBase(me);
+    if (!a || !b) return false;
+    if (a === b) return true;
+    if (b.length >= 2 && (' ' + a).endsWith(' ' + b)) return true;
+    if (a.length >= 2 && (' ' + b).endsWith(' ' + a)) return true;
+    return false;
+  };
+
+  /* ===================== ĐỌC DỮ LIỆU ===================== */
+  /** Dò tên cột theo mẫu (dữ liệu Excel xuất từ ERP có tên cột tiếng Việt thay đổi). */
+  RMD.findCol = function (rows, tests, not) {
+    const keys = new Map();
+    (rows || []).slice(0, 60).forEach(r => r && typeof r === 'object' && Object.keys(r).forEach(k => keys.set(k, (keys.get(k) || 0) + 1)));
+    const ks = [...keys.keys()].filter(k => !not || !not.test(RMD.norm(k)));
+    for (const t of tests) { const k = ks.find(k => t.test(RMD.norm(k))); if (k) return k; }
+    return null;
+  };
+  RMD.cols = function (rows) {
+    return {
+      name: RMD.findCol(rows, [/^(ten )?khach hang$/, /^ten (kh|khach)/, /khach hang/, /^customer ?name$|^customer$/, /^kh$/], /^ma |^ma$|code|sdt|dien thoai|dia chi|nhom|loai/),
+      code: RMD.findCol(rows, [/^ma (kh|khach hang|khach)$/, /^ma kh/, /ma khach/, /customer ?(code|id)/, /^makh$/]),
+      product: RMD.findCol(rows, [/^ten (hang|hang hoa|san pham|sp|thuoc|vat tu)/, /^san pham$/, /^hang hoa$/, /^ten hh/, /^product/, /san pham|hang hoa/], /^ma |^ma$|code|nhom|loai|don vi|dvt/),
+      amount: RMD.findCol(rows, [/^tong tien$/, /^thanh tien/, /^doanh thu/, /tong tien|thanh tien|doanh so/]),
+      staff: RMD.findCol(rows, [/^nhan vien/, /^nv/, /nhan vien|sale/])
+    };
+  };
+  /** Chuyển mọi dạng lưu (mảng, object, chuỗi JSON, {rows:[…]}) thành mảng dòng. */
+  RMD.rows = function (v) {
+    if (v == null) return [];
+    if (typeof v === 'string') { try { v = JSON.parse(v); } catch (e) { return []; } }
+    if (Array.isArray(v)) return v.filter(x => x && typeof x === 'object');
+    if (typeof v === 'object') {
+      const arr = ['rows', 'data', 'items', 'orders', 'list'].map(k => v[k]).find(Array.isArray);
+      if (arr) return arr.filter(x => x && typeof x === 'object');
+      return Object.keys(v).map(k => v[k] && typeof v[k] === 'object' ? Object.assign({ _key: k }, v[k]) : null).filter(Boolean);
+    }
+    return [];
+  };
+
+  /** Đọc toàn bộ nguồn cần thiết, song song. fbGet(dbAlias, path) → JSON. Nguồn lỗi không làm dừng cả lượt. */
+  RMD.loadSources = async function (fbGet) {
+    const get = (db, p) => fbGet(db, p).then(v => ({ ok: true, v }), e => ({ ok: false, error: String(e && e.message || e) }));
+    const [cus, assign, revPrev, revCur, ordPrev, ordCur, dropped, p2, excluded] = await Promise.all([
+      get('quetbarcode', 'customerManagement/customers'),
+      get('quetbarcode', 'customerManagement/staffAssign'),
+      get('bevy', 'kpi_data/previous'),
+      get('bevy', 'kpi_data/current'),
+      get('phantich', 'orders/previous'),
+      get('phantich', 'orders/current'),
+      get('qldulieukh', 'customers'),
+      get('qldulieukh', 'period2_analysis'),
+      get('bevy', 'kpi_data/excluded_customers')
+    ]);
+    if (!cus.ok) throw new Error('Không đọc được danh sách KH Module 02: ' + cus.error);
+    return {
+      customers: RMD.rows(cus.v), assign: assign.ok ? assign.v || {} : {},
+      revPrev: revPrev.ok ? RMD.rows(revPrev.v) : [], revCur: revCur.ok ? RMD.rows(revCur.v) : [],
+      ordPrev: ordPrev.ok ? RMD.rows(ordPrev.v) : [], ordCur: ordCur.ok ? RMD.rows(ordCur.v) : [],
+      dropped: dropped.ok ? RMD.rows(dropped.v) : [], p2: p2.ok && p2.v && typeof p2.v === 'object' ? p2.v : {},
+      excluded: excluded.ok ? RMD.rows(excluded.v).map(x => x.value || x.name || '').concat(Object.values(typeof excluded.v === 'object' && excluded.v || {}).filter(x => typeof x === 'string')) : [],
+      errors: [['Module 05 kỳ trước', revPrev], ['Module 05 kỳ này', revCur], ['Module 04 kỳ trước', ordPrev], ['Module 04 kỳ này', ordCur], ['Module 03', dropped]]
+        .filter(([, r]) => !r.ok).map(([n, r]) => n + ': ' + r.error),
+      loadedAt: Date.now()
+    };
+  };
+
+  /** Chỉ mục KH theo mã + tên từ dòng đơn hàng; gom SP + tiền để nêu "SP hay lấy". */
+  function orderIndex(rows) {
+    const idx = new Map();
+    if (!rows || !rows.length) return { idx, n: 0, cols: {} };
+    const c = RMD.cols(rows);
+    if (!c.name && !c.code) return { idx, n: 0, cols: c };
+    rows.forEach(r => {
+      const keys = [];
+      if (c.code && RMD.robust(r[c.code])) keys.push('c:' + RMD.robust(r[c.code]));
+      if (c.name && RMD.robust(r[c.name])) keys.push('n:' + RMD.robust(r[c.name]));
+      if (!keys.length) return;
+      const prod = c.product ? String(r[c.product] || '').trim() : '';
+      const amt = c.amount ? RMD.money(r[c.amount]) : 0;
+      keys.forEach(k => {
+        const e = idx.get(k) || { products: new Map(), amount: 0 };
+        e.amount += amt;
+        if (prod) e.products.set(prod, (e.products.get(prod) || 0) + (amt || 1));
+        idx.set(k, e);
+      });
+    });
+    return { idx, n: rows.length, cols: c };
+  }
+  const keysOf = c => [RMD.robust(c.code) ? 'c:' + RMD.robust(c.code) : '', RMD.robust(c.name) ? 'n:' + RMD.robust(c.name) : ''].filter(Boolean);
+
+  /**
+   * Phân nhóm KH của NV máy này.
+   * @returns {A:[], B:[], skipped:[{name, reason}], stats, warnings:[]}
+   */
+  RMD.classify = function (src, me, cfgRaw) {
+    const cfg = RMD.normalize(cfgRaw);
+    const warnings = (src.errors || []).map(e => '⚠️ ' + e);
+    // áp sổ giao NV giống Module 02
+    const customers = (src.customers || []).map(c => {
+      const k = (RMD.robust(c.code) ? 'c:' + RMD.robust(c.code) : 'n:' + RMD.robust(c.name)).replace(/[.#$\[\]\/]/g, '_');
+      const a = src.assign && src.assign[k];
+      return a && typeof a.staff === 'string' ? Object.assign({}, c, { staff: a.staff }) : c;
+    });
+    const mine = customers.filter(c => RMD.staffMatch(c.staff, me));
+
+    const prevRev = orderIndex(src.revPrev), prevOrd = orderIndex(src.ordPrev);
+    const curRev = orderIndex(src.revCur), curOrd = orderIndex(src.ordCur);
+    // Module 03: products = SP kỳ trước (KH có SP kỳ trước = có đơn kỳ trước); missing = kỳ này không đặt
+    const m3prev = new Map(), m3cur = new Set();
+    const missing = (src.p2 && src.p2.missing) || {};
+    (src.dropped || []).forEach(d => {
+      const prods = Array.isArray(d.products) ? d.products : Array.isArray(d.productsPrev) ? d.productsPrev : [];
+      const ks = [d.key || d._key ? 'k:' + RMD.robust(d.key || d._key) : '', RMD.robust(d.name) ? 'n:' + RMD.robust(d.name) : ''].filter(Boolean);
+      if (prods.length) ks.forEach(k => m3prev.set(k, prods.map(p => typeof p === 'string' ? p : (p && (p.name || p.product || p.ten)) || '').filter(Boolean)));
+      const miss = missing[d.key || d._key];
+      if (Object.keys(missing).length && !miss && prods.length) ks.forEach(k => m3cur.add(k));
+    });
+    const prevSources = prevRev.n + prevOrd.n + m3prev.size;
+    if (!prevSources) warnings.push('⚠️ Chưa có dữ liệu đơn KỲ TRƯỚC (Module 05/04/03) → không phân biệt được nhóm A/B, tất cả KH chưa đặt được xếp nhóm B.');
+
+    const exNames = RMD.list(cfg.excludeNames), exNotes = RMD.rawList(cfg.excludeNotes).map(x => ({ raw: x, n: RMD.norm(x) })).filter(x => x.n);
+    const exSet = new Set((src.excluded || []).map(RMD.robust).filter(Boolean));
+    const A = [], B = [], skipped = [];
+    let ordered = 0;
+    mine.forEach(c => {
+      const name = String(c.name || '').trim(), ks = keysOf(c);
+      if (!name) return;
+      const nName = RMD.norm(name);
+      const hit = (ix) => ks.map(k => ix.idx.get(k)).find(Boolean);
+      // ĐÃ ĐẶT kỳ này: tick Module 02 HOẶC có dòng đơn kỳ này (Module 05/04) HOẶC Module 03 báo có đặt
+      const orderedNow = !!(c.ordered || c.medicineOrdered) || !!hit(curRev) || !!hit(curOrd) || ks.some(k => m3cur.has(k));
+      if (orderedNow) { ordered++; return; }
+      if (exNames.some(x => nName.includes(x))) return skipped.push({ name, reason: 'Tên nằm trong danh sách không nhắc' });
+      if (cfg.skipExcluded && exSet.has(RMD.robust(name))) return skipped.push({ name, reason: 'KH bị loại ở Module 05' });
+      const note = RMD.norm([c.note, c.status, c.reportNote].filter(Boolean).join(' '));
+      const badNote = exNotes.find(x => note.includes(x.n));
+      if (badNote) return skipped.push({ name, reason: 'Ghi chú có "' + badNote.raw + '"' });
+      if (!RMD.validPhone(c.phone)) return skipped.push({ name, reason: 'Thiếu / sai số điện thoại' });
+
+      const pr = hit(prevRev) || hit(prevOrd);
+      const m3 = ks.concat(c.code ? ['k:' + RMD.robust(c.code)] : []).map(k => m3prev.get(k)).find(Boolean);
+      const hadPrev = !!pr || !!m3;
+      let products = [];
+      if (pr && pr.products.size) products = [...pr.products.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]);
+      else if (m3) products = m3;
+      products = [...new Set(products.map(p => String(p).replace(/\s+/g, ' ').trim()).filter(Boolean))].slice(0, 3);
+      const row = {
+        group: hadPrev ? 'A' : 'B', code: String(c.code || ''), name, contact: String(c.contact || c.contactPerson || '').trim(),
+        phone: RMD.phone(c.phone), staff: String(c.staff || ''), area: String(c.area || ''), products, prevAmount: pr ? Math.round(pr.amount) : 0
+      };
+      (hadPrev ? A : B).push(row);
+    });
+    A.sort((a, b) => b.prevAmount - a.prevAmount);   // KH tháng trước lấy nhiều → nhắc trước
+    B.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+    if (!mine.length) warnings.push('⚠️ Không thấy KH nào giao cho "' + me + '" trong Module 02. Kiểm tra lại tên NV của máy này.');
+    return { A, B, skipped, warnings, stats: { mine: mine.length, ordered, A: A.length, B: B.length, skipped: skipped.length, prevSources } };
+  };
+
+  /* ===================== SOẠN TIN ===================== */
+  /** Xưng hô người liên hệ: có sẵn "anh/chị/cô/chú…" thì giữ, không thì thêm "anh/chị". */
+  RMD.honor = function (contact) {
+    const c = String(contact || '').trim().replace(/\s+/g, ' ');
+    if (!c || /^(không|khong|ko|chưa|n\/?a|-+|\.+)$/i.test(c)) return 'anh/chị';
+    const first = RMD.norm(c).split(' ')[0];
+    if (['anh', 'chi', 'co', 'chu', 'bac', 'em', 'ong', 'ba', 'di', 'thay', 'duoc', 'ds', 'a', 'c', 'mr', 'mrs'].includes(first)) return /^(Anh|Chị|Cô|Chú|Bác|Em|Ông|Bà|Dì|Thầy|Dược)\s/.test(c) ? c.charAt(0).toLowerCase() + c.slice(1) : c;
+    return 'anh/chị ' + c;
+  };
+  /** Điền mẫu tin. Mẫu dùng [tên khách] [người liên hệ] [nhân viên] [sản phẩm] [tháng] [tháng trước] [mã KH]. */
+  RMD.fill = function (tpl, row, ctx) {
+    ctx = ctx || {};
+    const now = ctx.now ? new Date(ctx.now) : new Date();
+    const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const val = {
+      'ten khach': row.name, 'ten khach hang': row.name, 'khach hang': row.name, 'ten kh': row.name, 'nha thuoc': row.name,
+      'nguoi lien he': RMD.honor(row.contact), 'ten nguoi lien he': RMD.honor(row.contact), 'lien he': RMD.honor(row.contact),
+      'nhan vien': ctx.staffShort || ctx.staff || '', 'ten nhan vien': ctx.staffShort || ctx.staff || '', 'nv': ctx.staffShort || ctx.staff || '',
+      'san pham': row.products && row.products.length ? row.products.join(', ') : 'sản phẩm',
+      'thang': 'tháng ' + (now.getMonth() + 1), 'thang nay': 'tháng ' + (now.getMonth() + 1), 'thang truoc': 'tháng ' + (prev.getMonth() + 1),
+      'ma kh': row.code, 'ma khach': row.code, 'sdt': row.phone
+    };
+    return String(tpl || '').replace(/[\[{]([^\]}\n]{1,30})[\]}]/g, (m, k) => {
+      const v = val[RMD.norm(k)]; return v == null ? m : v;
+    }).replace(/[ \t]+/g, ' ').replace(/ ([,.!?])/g, '$1').trim();
+  };
+  /** Tên gọi ngắn của NV để ký trong tin (bỏ phòng ban). "Nguyễn Thị Phấn - KD" → "Nguyễn Thị Phấn". */
+  RMD.staffDisplay = s => String(s || '').split(/\s+[-–|]\s+|\s*\(/)[0].trim();
+
+  /* ===================== LỊCH ===================== */
+  /** Lần chạy kế tiếp (ms) sau thời điểm from, theo các mốc ngày/giờ đã chọn. */
+  RMD.nextRun = function (cfgRaw, from) {
+    const cfg = RMD.normalize(cfgRaw);
+    const t0 = from == null ? Date.now() : from;
+    const base = new Date(t0); base.setHours(0, 0, 0, 0);
+    let best = null;
+    for (let i = 0; i < 70 && !best; i++) {
+      const d = new Date(base.getFullYear(), base.getMonth(), base.getDate() + i);
+      const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+      cfg.slots.forEach(s => {
+        let hit = false;
+        if (s.type === 'week') hit = d.getDay() === s.dow;
+        else {
+          const want = Math.min(s.day, lastDay);
+          if (cfg.skipSunday) {
+            const orig = new Date(d.getFullYear(), d.getMonth(), want);
+            const eff = orig.getDay() === 0 ? new Date(orig.getFullYear(), orig.getMonth(), orig.getDate() + 1) : orig;
+            hit = RMD.ymd(eff) === RMD.ymd(d);
+            // dời từ ngày cuối tháng → Thứ 2 đầu tháng sau
+            if (!hit && d.getDate() === 1) {
+              const pm = new Date(d.getFullYear(), d.getMonth() - 1, 1), pl = new Date(d.getFullYear(), d.getMonth(), 0).getDate();
+              const po = new Date(pm.getFullYear(), pm.getMonth(), Math.min(s.day, pl));
+              if (po.getDay() === 0 && RMD.ymd(new Date(po.getFullYear(), po.getMonth(), po.getDate() + 1)) === RMD.ymd(d)) hit = true;
+            }
+          } else hit = d.getDate() === want;
+        }
+        if (!hit) return;
+        const [h, m] = s.time.split(':').map(Number);
+        const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m, 0, 0).getTime();
+        if (at > t0 && (!best || at < best)) best = at;
+      });
+    }
+    return best;
+  };
+  RMD.slotText = function (s) {
+    s = RMD.cleanSlot(s); if (!s) return '';
+    return (s.type === 'week' ? RMD.DOW[s.dow] + ' hằng tuần' : 'Ngày ' + s.day + ' hằng tháng') + ' lúc ' + s.time;
+  };
+  RMD.when = ms => { if (!ms) return '—'; const d = new Date(ms); return RMD.DOW[d.getDay()] + ' ' + RMD.pad(d.getDate()) + '/' + RMD.pad(d.getMonth() + 1) + '/' + d.getFullYear() + ' ' + RMD.pad(d.getHours()) + ':' + RMD.pad(d.getMinutes()); };
+  /** Trong khung giờ gửi? Nếu không → thời điểm mở khung kế tiếp. */
+  RMD.windowNext = function (cfgRaw, now) {
+    const cfg = RMD.normalize(cfgRaw);
+    const d = new Date(now == null ? Date.now() : now);
+    const m = d.getHours() * 60 + d.getMinutes(), a = RMD.minutes(cfg.windowFrom), b = RMD.minutes(cfg.windowTo);
+    const sunday = d.getDay() === 0 && cfg.skipSunday;
+    if (!sunday && m >= a && m < b) return 0;
+    const n = new Date(d); n.setSeconds(0, 0);
+    if (sunday || m >= b) n.setDate(n.getDate() + 1);
+    n.setHours(Math.floor(a / 60), a % 60, 0, 0);
+    if (n.getDay() === 0 && cfg.skipSunday) n.setDate(n.getDate() + 1);
+    return n.getTime();
+  };
+
+  G.HDA_RMD = RMD;
+  if (typeof module === 'object' && module.exports) module.exports = RMD;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
