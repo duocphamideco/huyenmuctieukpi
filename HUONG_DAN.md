@@ -1,4 +1,4 @@
-# HUYỀN QUẢN LÝ KPI - KHÁCH HÀNG · bản điện thoại (v1.0.13)
+# HUYỀN QUẢN LÝ KPI - KHÁCH HÀNG · bản điện thoại (v1.0.14)
 
 Ứng dụng web cài lên màn hình chính (PWA), chạy trên **Chrome Android** và **Safari iPhone/iPad**.
 Dùng chung lõi với bản máy tính (Huyền KPI 1.5.0 trong IDECO SUITE).
@@ -79,6 +79,16 @@ Biểu tượng logo IDECO xuất hiện trên màn hình chính, mở ra toàn 
 - Trên điện thoại, Huyền **tự chuyển sang Zalo đúng khung chat của KH** và đã chép sẵn tin; anh/chị chỉ cần **Dán → Gửi** (Android/iPhone không cho ứng dụng tự bấm Gửi trong Zalo). Muốn gửi tự động 100% thì dùng máy tính có IDECO SUITE.
 - Tên không phải NV kinh doanh (mặc định *Hoàng Trung Thuần*) bị ẩn khỏi danh sách chọn nhân viên. Sửa ở 📨 Nhắc → Mẫu tin · Lịch (mật khẩu Cài đặt) → ô "Ẩn khỏi danh sách nhân viên".
 
+## 3j. Bản 1.0.14 — chọn NV từ danh sách · ưu tiên 3 nhóm · mẫu tin riêng · màn hình ổn định
+- **Chọn tên NV từ danh sách thả xuống** (không gõ tay nữa). Danh sách lấy từ *AI-AGENT HOẠT ĐỘNG BÁN HÀNG*, Module 02: cột NV phụ trách và sổ giao NV, kèm số KH của từng NV. Chọn xong là lưu luôn. Nếu tên đã lưu từ bản cũ không có trong danh sách, Huyền báo ⚠️ để chọn lại.
+- **Danh sách nhắc xếp theo thứ tự ưu tiên:**
+  - **1️⃣ Tháng trước KHÔNG có đơn**, tháng này chưa đặt.
+  - **2️⃣ Không lấy lại sản phẩm kỳ trước.** Gồm KH tháng trước có đơn mà tháng này chưa đặt, và KH tháng này đã đặt nhưng thiếu SP lớn của kỳ trước (SP chiếm từ 5% doanh số trở lên).
+  - **3️⃣ Đơn hàng giảm so với kỳ trước.** Mặc định giảm từ 30%, so cùng thời điểm (ngày 5 chỉ so với khoảng 5/30 doanh số kỳ trước).
+- **✍️ Mẫu tin của điện thoại này.** Mỗi NV tự soạn 3 mẫu, lưu riêng trên máy, không cần mật khẩu. Ô để trống thì Huyền dùng mẫu chung. Bấm **📋 Chép mẫu chung** để sửa từ mẫu có sẵn.
+- **Lịch hiển thị rõ 3 lần chạy tới** để NV tự kiểm tra lịch có đúng không.
+- **Thanh tab và khung chat không còn lúc có lúc không khi Huyền nối website.** Trang dashboard chạy ẩn trong ứng dụng không còn kéo lệch màn hình hay tự bật bàn phím. Trên máy hẹp, thanh tab xuống hàng riêng và vuốt ngang được.
+
 ## 4. Lưu ý
 - Khi Huyền đang làm, giữ màn hình sáng và không chuyển sang app khác. iPhone/Android sẽ tạm dừng trang khi khóa máy.
 - Phân tích kế hoạch tuần BGĐ chạy được nhưng chậm hơn máy tính, vì trang Kế hoạch & Báo cáo khá nặng.
@@ -88,7 +98,7 @@ Biểu tượng logo IDECO xuất hiện trên màn hình chính, mở ra toàn 
 ## 5. Cấu trúc
 | File | Vai trò |
 |---|---|
-| `index.html`, `app.css`, `app.js` | Giao diện điện thoại: Chat · Màn hình · Cài đặt |
+| `index.html`, `app.css`, `app.js` | Giao diện điện thoại: Chat · Báo giá · Màn hình · 📨 Nhắc · Cài đặt |
 | `core.js`, `agent.js`, `config.js`, `templates.js` | Lõi Huyền 6.1 (chung với bản máy tính) |
 | `mobile-bridge.js`, `pagectl.js` | Mở 2 website trong ứng dụng, tự đăng nhập, bấm, lọc, đọc |
 | `worker.js` | Chạy phần phân tích dữ liệu tách riêng khỏi giao diện |

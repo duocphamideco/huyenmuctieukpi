@@ -1,4 +1,5 @@
-/* HUYỀN KPI MOBILE — 📨 tab NHẮC KH ĐẶT HÀNG QUA ZALO (bản điện thoại, v1.0.12).
+/* HUYỀN KPI MOBILE — 📨 tab NHẮC KH ĐẶT HÀNG QUA ZALO (bản điện thoại, v1.0.14).
+ * 1.0.14: chọn NV từ danh sách Module 02 · ưu tiên 1️⃣ không có đơn → 2️⃣ không lấy lại SP → 3️⃣ đơn giảm · mẫu tin riêng của điện thoại.
  * Dùng CHUNG với máy tính (IDECO SUITE 1.0.99 / Huyền KPI 1.9.0): cùng mẫu tin A/B, cùng lịch, cùng sổ "đã nhắc" trên Firebase
  *   → KH nhắc trên điện thoại thì máy tính không nhắc lại, và ngược lại.
  * Điện thoại KHÔNG cho ứng dụng tự bấm Gửi trong Zalo → Huyền soạn sẵn tin, bấm 1 lần: chép tin + mở đúng chat Zalo của KH,
@@ -9,8 +10,8 @@
   const RMD = window.HDA_RMD; if (!RMD) return;
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const K_CFG = 'hda_rmd_cfg_v1', K_STAFF = 'hda_rmd_mobile_staff_v1', K_DONE = 'hda_rmd_mobile_done_v1';
-  let cfg = RMD.normalize(null), unlocked = false, list = null, walk = null;
+  const K_CFG = 'hda_rmd_cfg_v1', K_STAFF = 'hda_rmd_mobile_staff_v1', K_DONE = 'hda_rmd_mobile_done_v1', K_OWN = 'hda_rmd_mobile_tpl_v1';
+  let cfg = RMD.normalize(null), unlocked = false, list = null, walk = null, own = {}, staffList = [], savedStaff = '';
   const copy = async t => { try { await navigator.clipboard.writeText(t); return true; } catch (e) {
     try { const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (_) { return false; } } };
   const zaloLink = p => 'https://zalo.me/' + RMD.phone(p);
@@ -26,15 +27,14 @@
   <div class="card rmd-hero">
     <h3>📨 Nhắc KH đặt hàng qua Zalo</h3>
     <p class="muted">Huyền tự lọc KH <b>của bạn</b> chưa đặt hàng tháng này và soạn sẵn tin. Bấm 1 lần: Huyền <b>chép tin + mở đúng chat Zalo</b> của KH → bạn dán & Gửi.</p>
-    <label class="lbl">Điện thoại này của nhân viên
-      <div class="row"><input id="rmdStaff" list="rmdStaffList" placeholder="Chọn / gõ tên NV"><button id="rmdStaffSave" class="ghost">💾 Lưu</button></div></label>
-    <datalist id="rmdStaffList"></datalist>
+    <label class="lbl">Điện thoại này của nhân viên <span class="muted">(chọn trong DS NV Module 02)</span>
+      <div class="row"><select id="rmdStaff"><option value="">⏳ Đang tải danh sách nhân viên…</option></select><button id="rmdStaffReload" class="ghost" title="Tải lại">🔄</button></div></label>
     <div class="row wrap">
       <button id="rmdPreviewBtn" class="ghost">👀 Lọc KH cần nhắc</button>
       <button id="rmdWalkBtn" class="primary" disabled>▶ Gửi lần lượt</button>
     </div>
     <p id="rmdMsg" class="muted"></p>
-    <p class="rmd-note">🗓️ Tự gửi ngầm theo lịch chạy trên <b>máy tính</b> (IDECO SUITE + Zalo Web). Lịch hiện tại: <span id="rmdSched">…</span></p>
+    <p class="rmd-sched">🗓️ Tự gửi ngầm theo lịch chạy trên <b>máy tính</b> (IDECO SUITE + Zalo Web). Lịch: <span id="rmdSched">…</span></p>
   </div>
 
   <div class="card rmd-walk" id="rmdWalk" hidden></div>
@@ -46,8 +46,18 @@
     <div id="rmdList"></div>
   </div>
 
+  <div class="card" id="rmdOwnCard">
+    <h3>✍️ Mẫu tin của điện thoại này <span class="muted">(lưu riêng trên máy)</span></h3>
+    <p class="muted">Ô trống = dùng mẫu chung. Chèn: <span class="rmd-ph">[tên khách]</span> <span class="rmd-ph">[người liên hệ]</span> <span class="rmd-ph">[nhân viên]</span> <span class="rmd-ph">[sản phẩm]</span> <span class="rmd-ph">[tháng]</span></p>
+    <label class="lbl">1️⃣ Tháng trước KHÔNG có đơn <textarea id="rmdOwnB" rows="4" class="rmd-tpl"></textarea></label>
+    <label class="lbl">2️⃣ Không lấy lại SP kỳ trước <textarea id="rmdOwnA" rows="4" class="rmd-tpl"></textarea></label>
+    <label class="lbl">3️⃣ Đơn hàng giảm <textarea id="rmdOwnC" rows="4" class="rmd-tpl"></textarea></label>
+    <div class="row wrap end"><button id="rmdOwnFill" class="ghost">📋 Chép mẫu chung</button><button id="rmdOwnClear" class="ghost">↺ Dùng mẫu chung</button><button id="rmdOwnSave" class="primary">💾 Lưu</button></div>
+    <p class="muted" id="rmdOwnMsg"></p>
+  </div>
+
   <div class="card">
-    <h3>⚙️ Mẫu tin · Lịch <span class="muted">(dùng chung máy tính & điện thoại)</span></h3>
+    <h3>⚙️ Mẫu tin chung · Lịch <span class="muted">(dùng chung máy tính & điện thoại)</span></h3>
     <div id="rmdLock">
       <div id="rmdCfgView" class="rmd-cfgview"></div>
       <p class="muted" style="margin-top:8px">Sửa cần mật khẩu Cài đặt.</p>
@@ -56,10 +66,14 @@
     </div>
     <div id="rmdCfg" hidden>
       <p class="muted">Chèn: <span class="rmd-ph">[tên khách]</span> <span class="rmd-ph">[người liên hệ]</span> <span class="rmd-ph">[nhân viên]</span> <span class="rmd-ph">[sản phẩm]</span> <span class="rmd-ph">[tháng]</span></p>
-      <label class="chk"><input id="rmdSendA" type="checkbox"> <b>Nhóm A</b> — tháng trước CÓ đơn</label>
-      <label class="lbl">Mẫu tin A <textarea id="rmdTplA" rows="6"></textarea></label>
-      <label class="chk"><input id="rmdSendB" type="checkbox"> <b>Nhóm B</b> — tháng trước cũng KHÔNG đặt</label>
-      <label class="lbl">Mẫu tin B <textarea id="rmdTplB" rows="6"></textarea></label>
+      <label class="chk"><input id="rmdSendB" type="checkbox"> <b>1️⃣</b> Tháng trước KHÔNG có đơn</label>
+      <label class="lbl">Mẫu chung 1️⃣ <textarea id="rmdTplB" rows="5" class="rmd-tpl"></textarea></label>
+      <label class="chk"><input id="rmdSendA" type="checkbox"> <b>2️⃣</b> Không lấy lại SP kỳ trước</label>
+      <label class="lbl">Mẫu chung 2️⃣ <textarea id="rmdTplA" rows="5" class="rmd-tpl"></textarea></label>
+      <label class="chk"><input id="rmdSendC" type="checkbox"> <b>3️⃣</b> Đơn hàng giảm so với kỳ trước</label>
+      <label class="lbl">Mẫu chung 3️⃣ <textarea id="rmdTplC" rows="5" class="rmd-tpl"></textarea></label>
+      <div class="rmd-grid"><label class="lbl">3️⃣ Giảm từ (%) <input id="rmdDrop" type="number" min="5" max="90"></label>
+      <label class="chk" style="margin-top:22px"><input id="rmdProrate" type="checkbox"> So cùng thời điểm</label></div>
       <div class="lbl">🗓️ Lịch tự gửi trên máy tính</div>
       <div id="rmdSlots"></div>
       <div class="row wrap"><button id="rmdAddMonth" class="ghost">＋ Ngày trong tháng</button><button id="rmdAddWeek" class="ghost">＋ Thứ trong tuần</button></div>
@@ -94,10 +108,11 @@
       if (remote && typeof remote === 'object' && (!local || Number(remote.updatedAt || 0) >= Number(local.updatedAt || 0))) { local = remote; await chrome.storage.local.set({ [K_CFG]: remote }); }
     } catch (e) {}
     cfg = RMD.normalize(local);
-    const next = RMD.nextRun(cfg, Date.now());
-    $('#rmdSched').textContent = (cfg.slots.map(RMD.slotText).join(' · ') || 'chưa có mốc') + (next ? ' — lần tới ' + RMD.when(next) : '');
-    $('#rmdCfgView').innerHTML = '<b>Nhóm:</b> ' + [cfg.sendA ? 'A' : '', cfg.sendB ? 'B' : ''].filter(Boolean).join(' + ') +
-      '<details><summary>Xem 2 mẫu tin</summary><p><b>A:</b> ' + esc(cfg.templateA) + '</p><p><b>B:</b> ' + esc(cfg.templateB) + '</p></details>';
+    const up = RMD.upcoming(cfg, 3);
+    $('#rmdSched').innerHTML = '<b>' + esc(cfg.slots.map(RMD.slotText).join(' · ') || 'chưa có mốc') + '</b>' + (up.length ? '<br>3 lần tới: ' + up.map(RMD.when).join(' · ') : '');
+    $('#rmdCfgView').innerHTML = '<b>Thứ tự nhắc:</b> ' + RMD.GROUPS.filter(x => cfg['send' + x.g]).map(x => x.icon + ' ' + x.short).join(' → ') +
+      '<details><summary>Xem 3 mẫu tin chung</summary>' + RMD.GROUPS.map(x => '<p><b>' + x.icon + ':</b> ' + esc(cfg['template' + x.g]) + '</p>').join('') + '</details>';
+    paintOwn();
     if (unlocked) fillCfg();
   }
   const DOWS = [1, 2, 3, 4, 5, 6, 0];
@@ -111,7 +126,8 @@
     return d;
   }
   function fillCfg() {
-    $('#rmdSendA').checked = cfg.sendA; $('#rmdSendB').checked = cfg.sendB; $('#rmdTplA').value = cfg.templateA; $('#rmdTplB').value = cfg.templateB;
+    ['A', 'B', 'C'].forEach(g => { $('#rmdSend' + g).checked = cfg['send' + g]; $('#rmdTpl' + g).value = cfg['template' + g]; });
+    $('#rmdDrop').value = cfg.dropPct; $('#rmdProrate').checked = cfg.prorate;
     const box = $('#rmdSlots'); box.innerHTML = ''; cfg.slots.forEach(s => box.appendChild(slotRow(s)));
     $('#rmdSkipSun').checked = cfg.skipSunday; $('#rmdWinFrom').value = cfg.windowFrom.padStart(5, '0'); $('#rmdWinTo').value = cfg.windowTo.padStart(5, '0');
     $('#rmdPerDay').value = cfg.perDay; $('#rmdPerMonth').value = cfg.perMonth; $('#rmdExName').value = cfg.excludeNames; $('#rmdHidden').value = cfg.hiddenStaff;
@@ -125,9 +141,9 @@
   $('#rmdAddMonth').onclick = () => $('#rmdSlots').appendChild(slotRow({ type: 'month', day: 1, time: '09:00' }));
   $('#rmdAddWeek').onclick = () => $('#rmdSlots').appendChild(slotRow({ type: 'week', dow: 1, time: '09:00' }));
   let lastTa = null;
-  ['#rmdTplA', '#rmdTplB'].forEach(s => $(s).addEventListener('focus', () => { lastTa = $(s); }));
+  view.querySelectorAll('.rmd-tpl').forEach(ta => ta.addEventListener('focus', () => { lastTa = ta; }));
   view.querySelectorAll('.rmd-ph').forEach(p => p.addEventListener('pointerdown', e => {
-    e.preventDefault(); const ta = lastTa || $('#rmdTplA'); const a = ta.selectionStart || ta.value.length, b = ta.selectionEnd || a;
+    e.preventDefault(); const card = p.closest('.card'); const ta = lastTa && card.contains(lastTa) ? lastTa : card.querySelector('.rmd-tpl'); const a = ta.selectionStart || ta.value.length, b = ta.selectionEnd || a;
     ta.value = ta.value.slice(0, a) + p.textContent + ta.value.slice(b); ta.focus(); ta.setSelectionRange(a + p.textContent.length, a + p.textContent.length);
   }));
   $('#rmdCfgSave').onclick = async () => {
@@ -135,7 +151,8 @@
       ? { type: 'week', dow: +r.querySelector('[data-k="dow"]').value, time: r.querySelector('[data-k="time"]').value }
       : { type: 'month', day: +r.querySelector('[data-k="day"]').value, time: r.querySelector('[data-k="time"]').value });
     const c = RMD.normalize(Object.assign({}, cfg, {
-      sendA: $('#rmdSendA').checked, sendB: $('#rmdSendB').checked, templateA: $('#rmdTplA').value.trim(), templateB: $('#rmdTplB').value.trim(), slots,
+      sendA: $('#rmdSendA').checked, sendB: $('#rmdSendB').checked, sendC: $('#rmdSendC').checked,
+      templateA: $('#rmdTplA').value.trim(), templateB: $('#rmdTplB').value.trim(), templateC: $('#rmdTplC').value.trim(), dropPct: +$('#rmdDrop').value, prorate: $('#rmdProrate').checked, slots,
       skipSunday: $('#rmdSkipSun').checked, windowFrom: $('#rmdWinFrom').value, windowTo: $('#rmdWinTo').value,
       perDay: +$('#rmdPerDay').value, perMonth: +$('#rmdPerMonth').value, excludeNames: $('#rmdExName').value, hiddenStaff: $('#rmdHidden').value
     }));
@@ -148,17 +165,43 @@
   };
 
   /* ---------------- nhân viên của điện thoại ---------------- */
+  /** DS NV khai trong AI-AGENT HOẠT ĐỘNG BÁN HÀNG (Module 02: NV phụ trách + sổ giao NV) — chỉ chọn, không gõ. */
   async function fillStaffList() {
-    const names = new Set();
-    try { HDA.toRows(await HDA.fbGet('kehoach', 'settings/officialEmployeesGlobalV3')).forEach(r => { const n = r.employeeName || r.name || (typeof r.value === 'string' ? r.value : ''); if (n) names.add(String(n).trim()); }); } catch (e) {}
-    const hid = RMD.hiddenSet(cfg);
-    $('#rmdStaffList').innerHTML = [...names].filter(n => !RMD.isHidden(n, hid)).sort((a, b) => a.localeCompare(b, 'vi')).map(n => '<option value="' + esc(n) + '">').join('');
+    try {
+      const [cus, assign] = await Promise.all([HDA.fbGet('quetbarcode', 'customerManagement/customers'), HDA.fbGet('quetbarcode', 'customerManagement/staffAssign').catch(() => null)]);
+      staffList = RMD.staffList({ customers: RMD.rows(cus), assign: assign || {} }, cfg);
+      paintStaff();
+    } catch (e) { paintStaff(); $('#rmdMsg').textContent = '⚠️ Chưa tải được danh sách NV: ' + e.message; }
+  }
+  function paintStaff() {
+    const sel = $('#rmdStaff'), cur = sel.value || savedStaff, base = RMD.staffBase(cur);
+    const found = staffList.find(e => e.base === base);
+    sel.innerHTML = '<option value="">— Chọn tên của bạn —</option>' + staffList.map(e => '<option value="' + esc(e.name) + '">' + esc(e.name) + ' · ' + e.count + ' KH</option>').join('') +
+      (cur && !found ? '<option value="' + esc(cur) + '">⚠️ ' + esc(cur) + ' (không có trong DS — chọn lại)</option>' : '');
+    sel.value = found ? found.name : cur;
+    if (cur && !found && staffList.length) $('#rmdMsg').textContent = '⚠️ Tên "' + cur + '" đang lưu không có trong danh sách NV Module 02. Chọn lại tên của bạn.';
   }
   const staff = () => $('#rmdStaff').value.trim();
-  $('#rmdStaffSave').onclick = async () => {
-    if (!staff()) { $('#rmdMsg').textContent = 'Nhập tên NV của điện thoại này.'; return; }
-    await chrome.storage.local.set({ [K_STAFF]: staff() });
-    $('#rmdMsg').textContent = '✅ Điện thoại này nhắc KH của: ' + staff();
+  $('#rmdStaff').addEventListener('change', async () => {
+    if (!staff()) return;
+    savedStaff = staff(); await chrome.storage.local.set({ [K_STAFF]: savedStaff });
+    const e = staffList.find(x => x.base === RMD.staffBase(savedStaff));
+    $('#rmdMsg').textContent = '✅ Điện thoại này nhắc KH của: ' + savedStaff + (e ? ' (' + e.count + ' KH)' : '');
+    list = null; $('#rmdPrevCard').hidden = true; $('#rmdWalkBtn').disabled = true;
+  });
+  $('#rmdStaffReload').onclick = () => { $('#rmdMsg').textContent = '⏳ Đang tải lại danh sách NV…'; fillStaffList().then(() => { if (/Đang tải/.test($('#rmdMsg').textContent)) $('#rmdMsg').textContent = '✅ ' + staffList.length + ' nhân viên.'; }); };
+
+  /* ---------------- ✍️ mẫu tin riêng của điện thoại ---------------- */
+  const ownCollect = () => { const t = {}; ['A', 'B', 'C'].forEach(g => { const v = $('#rmdOwn' + g).value.trim(); if (v) t['template' + g] = v; }); return t; };
+  function paintOwn(force) {
+    ['A', 'B', 'C'].forEach(g => { const ta = $('#rmdOwn' + g); if (force || document.activeElement !== ta) ta.value = own['template' + g] || ''; ta.placeholder = '(Mẫu chung) ' + cfg['template' + g]; });
+  }
+  $('#rmdOwnFill').onclick = () => ['A', 'B', 'C'].forEach(g => { if (!$('#rmdOwn' + g).value.trim()) $('#rmdOwn' + g).value = cfg['template' + g]; });
+  $('#rmdOwnClear').onclick = async () => { if (!confirm('Dùng lại 3 mẫu chung?')) return; own = {}; await chrome.storage.local.set({ [K_OWN]: own }); paintOwn(true); $('#rmdOwnMsg').textContent = '✅ Dùng mẫu chung.'; if (list) doPreview(); };
+  $('#rmdOwnSave').onclick = async () => {
+    own = ownCollect(); await chrome.storage.local.set({ [K_OWN]: own }); paintOwn(true);
+    $('#rmdOwnMsg').textContent = '✅ Đã lưu trên điện thoại này' + (Object.keys(own).length ? ' (' + Object.keys(own).length + ' mẫu riêng).' : ' — đang dùng mẫu chung.');
+    if (list) doPreview();
   };
 
   /* ---------------- sổ đã nhắc (Firebase dùng chung + bản trên máy) ---------------- */
@@ -195,8 +238,8 @@
         if (why) { cls.skipped.push({ name: r.name, reason: why }); return; }
         targets.push(Object.assign({}, r, { msg: RMD.fill(tpl, r, ctx), state: (done.items[r.phone] || {}).status || '' }));
       });
-      if (cfg.sendA) take(cls.A, cfg.templateA);
-      if (cfg.sendB) take(cls.B, cfg.templateB);
+      // THỨ TỰ ƯU TIÊN 1️⃣ B → 2️⃣ A → 3️⃣ C; mẫu riêng của điện thoại (nếu có) → mẫu chung
+      RMD.GROUPS.forEach(({ g }) => { if (cfg['send' + g]) take(cls[g] || [], RMD.templateFor(g, cfg, own)); });
       list = { staff: st, targets, skipped: cls.skipped, warnings: cls.warnings, stats: cls.stats };
       $('#rmdMsg').textContent = '';
       paint();
@@ -208,14 +251,12 @@
     const left = r.targets.filter(t => !t.state).length;
     $('#rmdWalkBtn').disabled = !left;
     $('#rmdWalkBtn').textContent = left ? '▶ Gửi lần lượt (' + left + ' KH)' : '✅ Đã xong';
-    $('#rmdStats').innerHTML = '<b>' + esc(r.staff) + '</b>: ' + r.stats.mine + ' KH · đã đặt ' + r.stats.ordered + ' · cần nhắc <b>' + r.targets.length + '</b> · còn <b>' + left + '</b> · bỏ qua ' + r.skipped.length;
+    $('#rmdStats').innerHTML = '<b>' + esc(r.staff) + '</b>: ' + r.stats.mine + ' KH · đã đặt ' + r.stats.ordered + ' · cần nhắc <b>' + r.targets.length + '</b> (' + RMD.GROUPS.map(x => x.icon + ' ' + r.targets.filter(t => t.group === x.g).length).join(' · ') + ') · còn <b>' + left + '</b> · bỏ qua ' + r.skipped.length;
     $('#rmdWarn').innerHTML = (r.warnings || []).map(w => '<p class="rmd-warn">' + esc(w) + '</p>').join('');
-    const item = (t, i) => '<details class="rmd-item' + (t.state ? ' done' : '') + '"><summary>' + (t.state === 'ok' ? '✅ ' : t.state === 'skip' ? '⏭ ' : '') + '<span class="rmd-g g' + t.group + '">' + t.group + '</span> <b>' + esc(t.name) + '</b> · ' + esc(t.contact || '—') +
-      '</summary><div class="rmd-msg">' + esc(t.msg) + '</div><div class="row wrap rmd-acts"><button class="primary" data-go="' + i + '">💬 Chép tin & mở Zalo</button><button class="ghost" data-ok="' + i + '">✅ Đã gửi</button><button class="ghost" data-skip="' + i + '">⏭ Bỏ qua</button></div></details>';
-    const A = r.targets.map((t, i) => [t, i]).filter(x => x[0].group === 'A'), B = r.targets.map((t, i) => [t, i]).filter(x => x[0].group === 'B');
-    $('#rmdList').innerHTML =
-      (A.length ? '<div class="rmd-h">🅰 Tháng trước có đơn, tháng này chưa đặt (' + A.length + ')</div>' + A.map(x => item(x[0], x[1])).join('') : '') +
-      (B.length ? '<div class="rmd-h">🅱 Tháng trước cũng không đặt (' + B.length + ')</div>' + B.map(x => item(x[0], x[1])).join('') : '') +
+    const item = (t, i) => '<details class="rmd-item' + (t.state ? ' done' : '') + '"><summary>' + (t.state === 'ok' ? '✅ ' : t.state === 'skip' ? '⏭ ' : '') + '<span class="rmd-g g' + t.group + '">' + RMD.gNo(t.group) + '</span> <b>' + esc(t.name) + '</b> · ' + esc(t.contact || '—') +
+      (t.note ? ' <span class="rmd-note2">' + esc(t.note) + '</span>' : '') + '</summary><div class="rmd-msg">' + esc(t.msg) + '</div><div class="row wrap rmd-acts"><button class="primary" data-go="' + i + '">💬 Chép tin & mở Zalo</button><button class="ghost" data-ok="' + i + '">✅ Đã gửi</button><button class="ghost" data-skip="' + i + '">⏭ Bỏ qua</button></div></details>';
+    const idx = r.targets.map((t, i) => [t, i]);
+    $('#rmdList').innerHTML = RMD.GROUPS.map(x => { const L = idx.filter(y => y[0].group === x.g); return L.length ? '<div class="rmd-h">' + x.icon + ' ' + x.label + ' (' + L.length + ')</div>' + L.map(y => item(y[0], y[1])).join('') : ''; }).join('') +
       (!r.targets.length ? '<p class="muted">🎉 Không có KH cần nhắc.</p>' : '') +
       (r.skipped.length ? '<details class="rmd-skip"><summary>Bỏ qua ' + r.skipped.length + ' KH</summary>' + r.skipped.map(s => '<div>• ' + esc(s.name) + ' — <span class="muted">' + esc(s.reason) + '</span></div>').join('') + '</details>' : '');
     $('#rmdList').querySelectorAll('[data-go]').forEach(b => b.onclick = () => openZalo(r.targets[+b.dataset.go]));
@@ -241,7 +282,7 @@
       walk.i = nx; walk.opened = false; return walkPaint();
     }
     box.hidden = false;
-    box.innerHTML = '<div class="muted">Còn ' + pending.length + ' KH · <span class="rmd-g g' + t.group + '">' + t.group + '</span></div>' +
+    box.innerHTML = '<div class="muted">Còn ' + pending.length + ' KH · <span class="rmd-g g' + t.group + '">' + RMD.gNo(t.group) + '</span> ' + esc((RMD.GROUPS.find(x => x.g === t.group) || {}).short || '') + (t.note ? ' · ' + esc(t.note) : '') + '</div>' +
       '<h3>' + esc(t.name) + '</h3><p class="muted">' + esc(t.contact || '—') + ' · ' + esc(t.phone) + (t.products && t.products.length ? ' · ' + esc(t.products.join(', ')) : '') + '</p>' +
       '<div class="rmd-msg">' + esc(t.msg) + '</div>' +
       (walk.opened
@@ -298,13 +339,14 @@
       if (!first || seen === today || seen === 'never') return;
       await chrome.storage.local.set({ [K_SETUP]: today });
       return popup('📨', 'Mới: Huyền nhắc KH đặt hàng qua Zalo', 'Chọn <b>tên của bạn</b> để Huyền lọc KH chưa đặt hàng và soạn sẵn tin nhắc — bấm 1 lần là mở đúng chat Zalo của KH.',
-        [{ label: '⚙️ Thiết lập ngay', primary: true, run: () => { tab.click(); setTimeout(() => $('#rmdStaff').focus(), 200); } }, { label: 'Để sau' },
+        [{ label: '⚙️ Thiết lập ngay', primary: true, run: () => { tab.click(); setTimeout(() => { $('#rmdStaff').focus(); try { $('#rmdStaff').showPicker(); } catch (e) {} }, 300); } }, { label: 'Để sau' },
          { label: 'Không hỏi lại', run: () => chrome.storage.local.set({ [K_SETUP]: 'never' }) }]);
     }
     await loadCfg();
     const last = RMD.lastSlot(cfg, now), handled = Number(await lget(K_HANDLED) || 0), snooze = Number(await lget(K_SNOOZE) || 0);
     if (!last || now - last > 3 * 86400000 || handled >= last || now < snooze) return;
-    $('#rmdStaff').value = st;
+    if (staffList.length && !staffList.some(e => e.base === RMD.staffBase(st))) return;   // tên cũ sai → để NV chọn lại
+    if ($('#rmdStaff').value !== st) { savedStaff = st; paintStaff(); }
     await doPreview();
     const left = list ? list.targets.filter(t => !t.state).length : 0;
     if (list && !left) { await chrome.storage.local.set({ [K_HANDLED]: last }); return; }
@@ -319,8 +361,9 @@
 
   /* ---------------- khởi động ---------------- */
   (async () => {
-    const st = (await chrome.storage.local.get(K_STAFF))[K_STAFF];
-    if (st) $('#rmdStaff').value = st;
-    loadCfg(); fillStaffList();
+    savedStaff = (await chrome.storage.local.get(K_STAFF))[K_STAFF] || '';
+    own = (await chrome.storage.local.get(K_OWN))[K_OWN] || {};
+    paintStaff();
+    await loadCfg(); await fillStaffList();
   })();
 })();

@@ -105,6 +105,21 @@
     }
     requestAnimationFrame(placeScreens);
   }
+  /* 1.0.14: ứng dụng ngoài không bao giờ được cuộn lệch (thanh tab + khung chat luôn đứng yên).
+   * Bỏ qua khi NV đang gõ trong ô của ứng dụng (iPhone cần đẩy ô nhập lên trên bàn phím). */
+  HDA.fixAppScroll = function () {
+    const ae = document.activeElement;
+    if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+    if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+    [document.documentElement, document.body].forEach(el => { if (el.scrollTop) el.scrollTop = 0; if (el.scrollLeft) el.scrollLeft = 0; });
+    const h = document.getElementById('screens'); if (h && (h.scrollTop || h.scrollLeft)) { h.scrollTop = 0; h.scrollLeft = 0; }
+  };
+  window.addEventListener('scroll', () => requestAnimationFrame(HDA.fixAppScroll), { passive: true });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', () => requestAnimationFrame(() => { placeScreens(); HDA.fixAppScroll(); }));
+  try { new ResizeObserver(() => requestAnimationFrame(placeScreens)).observe(document.querySelector('.top')); } catch (e) {}
+  requestAnimationFrame(placeScreens);
+  // Tab đang chọn luôn nằm trong tầm nhìn khi thanh tab cuộn ngang
+  document.querySelectorAll('.tabs').forEach(n => n.addEventListener('click', e => { const t = e.target.closest('.tab'); if (t) t.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }));
   HDA.onScreensChanged = () => { if (document.body.classList.contains('show-screen')) renderScreens(); else Object.entries(HDA.frames).forEach(([id, f]) => f.classList.toggle('on', id === HDA.currentScreen)); };
   window.addEventListener('resize', () => requestAnimationFrame(placeScreens));
 

@@ -258,3 +258,22 @@ body.show-quote-site .quote-site{transform:none;top:0;height:100%;z-index:60}
 .rmd-pop-acts{display:flex;flex-direction:column;gap:8px;margin-top:16px}
 .rmd-pop-acts button{font-size:16px;padding:12px}
 @keyframes rmdIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+
+/* 1.0.14 — thanh tab + khung chat luôn hiện ổn định khi nối website */
+html,body{overflow:hidden;overscroll-behavior:none}
+body{height:100vh;height:100dvh}
+.top{position:relative;z-index:8;flex:none}
+.tabs{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;max-width:100%}
+.tabs::-webkit-scrollbar{display:none}
+.tab{flex:none}
+@media (max-width:640px){
+  .top{flex-wrap:wrap;row-gap:6px}
+  .tabs{order:3;width:100%;justify-content:space-between}
+  .tab{flex:1 0 auto;text-align:center}
+}
+.screens{z-index:5}
+.rmd-g.gA{background:#d97706}.rmd-g.gB{background:#dc2626}.rmd-g.gC{background:#2563eb}
+.rmd-note2{display:inline-block;font-size:11px;font-weight:700;color:#9a3412;background:#ffedd5;border-radius:6px;padding:0 5px}
+.rmd-sched{font-size:12.5px;line-height:1.55;background:#f0f9ff;border:1px solid #bae6fd;border-radius:10px;padding:7px 10px}
+#rmdStaff{flex:1;min-width:0;padding:10px;border-radius:10px;font-size:15px;font-weight:600;border:1.5px solid var(--line);background:#fff}
+@media (max-width:640px){.top .brand{display:flex}.top{padding-top:8px;padding-bottom:8px}}

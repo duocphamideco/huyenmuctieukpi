@@ -14,8 +14,12 @@
   RMD.DEFAULTS = {
     templateA: 'Dạ em chào [người liên hệ] – [tên khách] ạ. Em là [nhân viên] bên Dược phẩm IDECO. Tháng trước nhà thuốc mình có lấy [sản phẩm] bên em, tháng này anh/chị có cần bổ sung hàng không ạ? Anh/chị cần báo giá hay chương trình hỗ trợ nào cứ nhắn em, em gửi ngay ạ. Em cảm ơn anh/chị!',
     templateB: 'Dạ em chào [người liên hệ] – [tên khách] ạ. Em là [nhân viên] bên Dược phẩm IDECO. Lâu rồi chưa thấy nhà thuốc mình đặt hàng bên em, không biết dạo này anh/chị có cần hỗ trợ gì thêm về sản phẩm, giá hay chính sách không ạ? Em gửi anh/chị báo giá và chương trình mới nhất nếu cần nhé. Em cảm ơn anh/chị!',
+    templateC: 'Dạ em chào [người liên hệ] – [tên khách] ạ. Em là [nhân viên] bên Dược phẩm IDECO. Em cảm ơn nhà thuốc mình đã đặt hàng tháng này ạ. Em thấy tháng này mình lấy [sản phẩm] ít hơn tháng trước, anh/chị có cần em gửi bổ sung thêm hay hỗ trợ chương trình nào không ạ? Em cảm ơn anh/chị!',
     sendA: true,
     sendB: true,
+    sendC: true,
+    dropPct: 30,                     // nhóm C: doanh số tháng này thấp hơn kỳ trước từ 30% trở lên
+    prorate: true,                   // so với cùng thời điểm (ngày 5 chỉ so với 5/30 doanh số kỳ trước)
     slots: [{ type: 'month', day: 5, time: '09:00' }, { type: 'month', day: 15, time: '09:00' }],
     skipSunday: true,                // lịch rơi vào Chủ nhật → dời sang Thứ 2
     windowFrom: '08:00',             // chỉ gửi trong khung giờ này; hết giờ → gửi tiếp sáng hôm sau
@@ -35,14 +39,17 @@
   RMD.normalize = function (raw) {
     const d = RMD.DEFAULTS, s = Object.assign({}, d, raw && typeof raw === 'object' ? raw : {});
     s.slots = (Array.isArray(s.slots) ? s.slots : d.slots).map(RMD.cleanSlot).filter(Boolean);
-    ['delayMin', 'delayMax', 'batchSize', 'batchRest', 'perDay', 'perMonth', 'minGapDays'].forEach(k => { s[k] = Number(s[k]); if (!Number.isFinite(s[k])) s[k] = d[k]; });
+    ['delayMin', 'delayMax', 'batchSize', 'batchRest', 'perDay', 'perMonth', 'minGapDays', 'dropPct'].forEach(k => { s[k] = Number(s[k]); if (!Number.isFinite(s[k])) s[k] = d[k]; });
     s.delayMin = clamp(s.delayMin, 8, 300); s.delayMax = clamp(Math.max(s.delayMax, s.delayMin), s.delayMin, 600);
     s.batchSize = clamp(s.batchSize, 1, 100); s.batchRest = clamp(s.batchRest, 0, 3600);
+    s.dropPct = clamp(s.dropPct, 5, 90);
     s.perDay = clamp(s.perDay, 1, 300); s.perMonth = clamp(s.perMonth, 1, 10); s.minGapDays = clamp(s.minGapDays, 0, 31);
     if (!/^\d{1,2}:\d{2}$/.test(s.windowFrom)) s.windowFrom = d.windowFrom;
     if (!/^\d{1,2}:\d{2}$/.test(s.windowTo)) s.windowTo = d.windowTo;
     if (!String(s.templateA || '').trim()) s.templateA = d.templateA;
     if (!String(s.templateB || '').trim()) s.templateB = d.templateB;
+    if (!String(s.templateC || '').trim()) s.templateC = d.templateC;
+    s.sendA = s.sendA !== false; s.sendB = s.sendB !== false; s.sendC = s.sendC !== false; s.prorate = s.prorate !== false;
     return s;
   };
   RMD.cleanSlot = function (x) {
@@ -172,20 +179,45 @@
    * Phân nhóm KH của NV máy này.
    * @returns {A:[], B:[], skipped:[{name, reason}], stats, warnings:[]}
    */
-  RMD.classify = function (src, me, cfgRaw) {
-    const cfg = RMD.normalize(cfgRaw);
-    const warnings = (src.errors || []).map(e => '⚠️ ' + e);
-    // áp sổ giao NV giống Module 02
-    const customers = (src.customers || []).map(c => {
+  /** Áp sổ giao NV (staffAssign) lên danh sách KH Module 02 — giống website. */
+  function withAssign(src) {
+    return (src.customers || []).map(c => {
       const k = (RMD.robust(c.code) ? 'c:' + RMD.robust(c.code) : 'n:' + RMD.robust(c.name)).replace(/[.#$\[\]\/]/g, '_');
       const a = src.assign && src.assign[k];
       return a && typeof a.staff === 'string' ? Object.assign({}, c, { staff: a.staff }) : c;
     });
-    const mine = customers.filter(c => RMD.staffMatch(c.staff, me));
+  }
+  /** Danh sách NV ĐANG KHAI trong AI-AGENT HOẠT ĐỘNG BÁN HÀNG (Module 02 — cột NV phụ trách + sổ giao NV),
+   *  kèm số KH — để chọn từ danh sách thả xuống, không phải gõ tay. */
+  RMD.staffList = function (src, cfgRaw) {
+    const hid = RMD.hiddenSet(cfgRaw), m = new Map();
+    withAssign(src).forEach(c => {
+      const disp = RMD.staffDisplay(c.staff), base = RMD.staffBase(c.staff);
+      if (!disp || !base || RMD.isHidden(disp, hid)) return;
+      const e = m.get(base) || { name: disp, base, count: 0 };
+      e.count++; m.set(base, e);
+    });
+    return [...m.values()].sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+  };
+
+  /**
+   * Lọc KH của NV máy này, xếp theo THỨ TỰ ƯU TIÊN:
+   *   1) B — tháng trước KHÔNG có đơn, tháng này chưa đặt
+   *   2) A — KHÔNG lấy lại sản phẩm kỳ trước (tháng trước có đơn mà tháng này chưa đặt, HOẶC tháng này đặt nhưng thiếu SP kỳ trước)
+   *   3) C — đơn hàng GIẢM so với kỳ trước (đã đặt nhưng doanh số thấp hơn ngưỡng)
+   * @returns {B:[], A:[], C:[], skipped:[], warnings:[], stats}
+   */
+  RMD.classify = function (src, me, cfgRaw, nowMs) {
+    const cfg = RMD.normalize(cfgRaw);
+    const warnings = (src.errors || []).map(e => '⚠️ ' + e);
+    const customers = withAssign(src);
+    // Chọn từ danh sách → khớp TUYỆT ĐỐI họ tên; chỉ khi tên không có trong dữ liệu mới khớp gần đúng.
+    const meBase = RMD.staffBase(me);
+    const exact = customers.some(c => RMD.staffBase(c.staff) === meBase);
+    const mine = customers.filter(c => exact ? RMD.staffBase(c.staff) === meBase : RMD.staffMatch(c.staff, me));
 
     const prevRev = orderIndex(src.revPrev), prevOrd = orderIndex(src.ordPrev);
     const curRev = orderIndex(src.revCur), curOrd = orderIndex(src.ordCur);
-    // Module 03: products = SP kỳ trước (KH có SP kỳ trước = có đơn kỳ trước); missing = kỳ này không đặt
     const m3prev = new Map(), m3cur = new Set();
     const missing = (src.p2 && src.p2.missing) || {};
     (src.dropped || []).forEach(d => {
@@ -196,44 +228,62 @@
       if (Object.keys(missing).length && !miss && prods.length) ks.forEach(k => m3cur.add(k));
     });
     const prevSources = prevRev.n + prevOrd.n + m3prev.size;
-    if (!prevSources) warnings.push('⚠️ Chưa có dữ liệu đơn KỲ TRƯỚC (Module 05/04/03) → không phân biệt được nhóm A/B, tất cả KH chưa đặt được xếp nhóm B.');
+    if (!prevSources) warnings.push('⚠️ Chưa có dữ liệu đơn KỲ TRƯỚC (Module 05/04/03) → chưa xếp được nhóm A/C, KH chưa đặt được xếp nhóm B.');
+    const curKnown = curRev.n + curOrd.n > 0;
 
+    const now = new Date(nowMs == null ? Date.now() : nowMs);
+    const frac = cfg.prorate ? Math.max(0.1, now.getDate() / new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()) : 1;
     const exNames = RMD.list(cfg.excludeNames), exNotes = RMD.rawList(cfg.excludeNotes).map(x => ({ raw: x, n: RMD.norm(x) })).filter(x => x.n);
     const exSet = new Set((src.excluded || []).map(RMD.robust).filter(Boolean));
-    const A = [], B = [], skipped = [];
+    const A = [], B = [], C = [], skipped = [];
     let ordered = 0;
+    const topProducts = e => e && e.products.size ? [...e.products.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]) : [];
+    const clean = arr => [...new Set(arr.map(p => String(p).replace(/\s+/g, ' ').trim()).filter(Boolean))];
     mine.forEach(c => {
       const name = String(c.name || '').trim(), ks = keysOf(c);
       if (!name) return;
       const nName = RMD.norm(name);
       const hit = (ix) => ks.map(k => ix.idx.get(k)).find(Boolean);
-      // ĐÃ ĐẶT kỳ này: tick Module 02 HOẶC có dòng đơn kỳ này (Module 05/04) HOẶC Module 03 báo có đặt
-      const orderedNow = !!(c.ordered || c.medicineOrdered) || !!hit(curRev) || !!hit(curOrd) || ks.some(k => m3cur.has(k));
-      if (orderedNow) { ordered++; return; }
-      if (exNames.some(x => nName.includes(x))) return skipped.push({ name, reason: 'Tên nằm trong danh sách không nhắc' });
-      if (cfg.skipExcluded && exSet.has(RMD.robust(name))) return skipped.push({ name, reason: 'KH bị loại ở Module 05' });
-      const note = RMD.norm([c.note, c.status, c.reportNote].filter(Boolean).join(' '));
-      const badNote = exNotes.find(x => note.includes(x.n));
-      if (badNote) return skipped.push({ name, reason: 'Ghi chú có "' + badNote.raw + '"' });
-      if (!RMD.validPhone(c.phone)) return skipped.push({ name, reason: 'Thiếu / sai số điện thoại' });
-
+      const curE = hit(curRev) || hit(curOrd);
+      const orderedNow = !!(c.ordered || c.medicineOrdered) || !!curE || ks.some(k => m3cur.has(k));
+      if (orderedNow) ordered++;
       const pr = hit(prevRev) || hit(prevOrd);
       const m3 = ks.concat(c.code ? ['k:' + RMD.robust(c.code)] : []).map(k => m3prev.get(k)).find(Boolean);
       const hadPrev = !!pr || !!m3;
-      let products = [];
-      if (pr && pr.products.size) products = [...pr.products.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]);
-      else if (m3) products = m3;
-      products = [...new Set(products.map(p => String(p).replace(/\s+/g, ' ').trim()).filter(Boolean))].slice(0, 3);
-      const row = {
-        group: hadPrev ? 'A' : 'B', code: String(c.code || ''), name, contact: String(c.contact || c.contactPerson || '').trim(),
-        phone: RMD.phone(c.phone), staff: String(c.staff || ''), area: String(c.area || ''), products, prevAmount: pr ? Math.round(pr.amount) : 0
-      };
-      (hadPrev ? A : B).push(row);
+      const prevProducts = clean(pr ? topProducts(pr) : (m3 || []));
+      let group = '', products = [], note = '';
+      if (!orderedNow) { group = hadPrev ? 'A' : 'B'; products = prevProducts.slice(0, 3); }
+      else if (hadPrev && curE) {
+        // đã đặt tháng này: thiếu SP kỳ trước → A ; doanh số giảm → C
+        const curSet = new Set(topProducts(curE).map(RMD.robust));
+        // SP kỳ trước chiếm ≥ 5% doanh số kỳ trước mà kỳ này chưa lấy (bỏ qua SP lẻ tẻ)
+        const tot = pr ? [...pr.products.values()].reduce((x, y) => x + y, 0) : 0;
+        const big = p => !pr || !tot || (pr.products.get(p) || 0) / tot >= 0.05;
+        const lack = curSet.size ? prevProducts.filter(p => !curSet.has(RMD.robust(p)) && big(p)) : [];
+        const prevAmt = pr ? pr.amount : 0, curAmt = curE.amount;
+        if (lack.length) { group = 'A'; products = lack.slice(0, 3); note = 'Thiếu ' + lack.length + ' SP kỳ trước'; }
+        else if (cfg.sendC && prevAmt > 0 && curAmt >= 0 && curAmt < prevAmt * frac * (1 - cfg.dropPct / 100)) {
+          group = 'C'; products = prevProducts.slice(0, 3);
+          note = 'Giảm ' + Math.round((1 - curAmt / (prevAmt * frac)) * 100) + '%' + (cfg.prorate && frac < 1 ? ' (so với cùng thời điểm)' : '');
+        }
+      }
+      if (!group) return;
+      if (exNames.some(x => nName.includes(x))) return skipped.push({ name, reason: 'Tên nằm trong danh sách không nhắc' });
+      if (cfg.skipExcluded && exSet.has(RMD.robust(name))) return skipped.push({ name, reason: 'KH bị loại ở Module 05' });
+      const nt = RMD.norm([c.note, c.status, c.reportNote].filter(Boolean).join(' '));
+      const badNote = exNotes.find(x => nt.includes(x.n));
+      if (badNote) return skipped.push({ name, reason: 'Ghi chú có "' + badNote.raw + '"' });
+      if (!RMD.validPhone(c.phone)) return skipped.push({ name, reason: 'Thiếu / sai số điện thoại' });
+      const row = { group, code: String(c.code || ''), name, contact: String(c.contact || c.contactPerson || '').trim(),
+        phone: RMD.phone(c.phone), staff: String(c.staff || ''), area: String(c.area || ''), products,
+        prevAmount: pr ? Math.round(pr.amount) : 0, curAmount: curE ? Math.round(curE.amount) : 0, note };
+      ({ A, B, C })[group].push(row);
     });
-    A.sort((a, b) => b.prevAmount - a.prevAmount);   // KH tháng trước lấy nhiều → nhắc trước
-    B.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
-    if (!mine.length) warnings.push('⚠️ Không thấy KH nào giao cho "' + me + '" trong Module 02. Kiểm tra lại tên NV của máy này.');
-    return { A, B, skipped, warnings, stats: { mine: mine.length, ordered, A: A.length, B: B.length, skipped: skipped.length, prevSources } };
+    const byPrev = (a, b) => b.prevAmount - a.prevAmount || a.name.localeCompare(b.name, 'vi');
+    A.sort((a, b) => (a.curAmount > 0) - (b.curAmount > 0) || byPrev(a, b));   // chưa đặt gì trước, đặt thiếu SP sau B.sort((a, b) => a.name.localeCompare(b.name, 'vi')); C.sort(byPrev);
+    if (!curKnown && cfg.sendC) warnings.push('ℹ️ Chưa có dữ liệu đơn KỲ NÀY (Module 05/04) → chưa xét được nhóm C (đơn giảm) và KH thiếu SP.');
+    if (!mine.length) warnings.push('⚠️ Không thấy KH nào giao cho "' + me + '" trong Module 02. Chọn lại tên NV từ danh sách.');
+    return { B, A, C, skipped, warnings, stats: { mine: mine.length, ordered, A: A.length, B: B.length, C: C.length, skipped: skipped.length, prevSources, exact } };
   };
 
   /* ===================== SOẠN TIN ===================== */
@@ -263,6 +313,18 @@
     }).replace(/[ \t]+/g, ' ').replace(/ ([,.!?])/g, '$1').trim();
   };
   /** Tên gọi ngắn của NV để ký trong tin (bỏ phòng ban). "Nguyễn Thị Phấn - KD" → "Nguyễn Thị Phấn". */
+  /** Nhãn nhóm theo thứ tự ưu tiên. */
+  RMD.GROUPS = [
+    { g: 'B', icon: '1️⃣', label: 'Tháng trước KHÔNG có đơn', short: 'Không có đơn' },
+    { g: 'A', icon: '2️⃣', label: 'Không lấy lại sản phẩm kỳ trước', short: 'Không lấy lại SP' },
+    { g: 'C', icon: '3️⃣', label: 'Đơn hàng giảm so với kỳ trước', short: 'Đơn giảm' }
+  ];
+  RMD.gNo = g => ({ B: '1', A: '2', C: '3' })[g] || g;
+  /** Mẫu tin dùng thật: mẫu riêng của máy (nếu đã soạn) → mẫu chung. */
+  RMD.templateFor = (g, cfg, own) => {
+    const t = own && String(own['template' + g] || '').trim();
+    return t || RMD.normalize(cfg)['template' + g];
+  };
   RMD.staffDisplay = s => String(s || '').split(/\s+[-–|]\s+|\s*\(/)[0].trim();
 
   /* ===================== LỊCH ===================== */
@@ -299,6 +361,12 @@
       });
     }
     return best;
+  };
+  /** n lần chạy sắp tới — để NV tự kiểm lịch có đúng không. */
+  RMD.upcoming = function (cfgRaw, n, from) {
+    const out = []; let t = from == null ? Date.now() : from;
+    for (let i = 0; i < (n || 3); i++) { const x = RMD.nextRun(cfgRaw, t); if (!x) break; out.push(x); t = x; }
+    return out;
   };
   /** Mốc lịch gần nhất đã tới (≤ now), trong 40 ngày qua; null nếu không có. */
   RMD.lastSlot = function (cfgRaw, now) {
