@@ -1,4 +1,4 @@
-# HUYỀN QUẢN LÝ KPI - KHÁCH HÀNG · bản điện thoại (v1.0.14)
+# HUYỀN QUẢN LÝ KPI - KHÁCH HÀNG · bản điện thoại (v1.0.15)
 
 Ứng dụng web cài lên màn hình chính (PWA), chạy trên **Chrome Android** và **Safari iPhone/iPad**.
 Dùng chung lõi với bản máy tính (Huyền KPI 1.5.0 trong IDECO SUITE).
@@ -78,6 +78,16 @@ Biểu tượng logo IDECO xuất hiện trên màn hình chính, mở ra toàn 
 - Mở ứng dụng vào ngày nhắc (mặc định 5 & 15, theo lịch chung) → Huyền tự lọc KH của bạn và hiện bảng: **▶ Gửi lần lượt / Để sau 2 giờ / Đã nhắc rồi**. Quay lại ứng dụng hoặc mở cả ngày → 30 phút Huyền kiểm tra lại.
 - Trên điện thoại, Huyền **tự chuyển sang Zalo đúng khung chat của KH** và đã chép sẵn tin; anh/chị chỉ cần **Dán → Gửi** (Android/iPhone không cho ứng dụng tự bấm Gửi trong Zalo). Muốn gửi tự động 100% thì dùng máy tính có IDECO SUITE.
 - Tên không phải NV kinh doanh (mặc định *Hoàng Trung Thuần*) bị ẩn khỏi danh sách chọn nhân viên. Sửa ở 📨 Nhắc → Mẫu tin · Lịch (mật khẩu Cài đặt) → ô "Ẩn khỏi danh sách nhân viên".
+
+## 3k. Bản 1.0.15 — gửi kèm báo giá / ảnh và nhóm 4️⃣ Tin khác
+- **📎 Mỗi nhóm gửi kèm được tối đa 3 tệp** (báo giá PDF/Excel/Word hoặc ảnh).
+  - Tệp chung công ty do Quản lý tải lên ở Cài đặt chung, dùng chung với máy tính.
+  - Tệp riêng của điện thoại chọn trong thẻ ✍️; mỗi nhóm chọn Tệp chung / Tệp riêng / Không gửi tệp.
+- **Cách gửi trên điện thoại** (không gửi ngầm được):
+  1. 💬 Chép tin & mở Zalo → dán và gửi lời nhắn.
+  2. 📎 Chia sẻ tệp vào Zalo → chọn Zalo → chọn đúng KH → Gửi.
+  - Máy không hỗ trợ chia sẻ tệp thì Huyền tải tệp về để đính kèm tay trong Zalo.
+- **4️⃣ Tin khác**: lượt nhắn báo giá / ảnh chương trình / thông báo. Quản lý bật ở Cài đặt chung. Mỗi KH chỉ nhận 1 tin mỗi lượt.
 
 ## 3j. Bản 1.0.14 — chọn NV từ danh sách · ưu tiên 3 nhóm · mẫu tin riêng · màn hình ổn định
 - **Chọn tên NV từ danh sách thả xuống** (không gõ tay nữa). Danh sách lấy từ *AI-AGENT HOẠT ĐỘNG BÁN HÀNG*, Module 02: cột NV phụ trách và sổ giao NV, kèm số KH của từng NV. Chọn xong là lưu luôn. Nếu tên đã lưu từ bản cũ không có trong danh sách, Huyền báo ⚠️ để chọn lại.

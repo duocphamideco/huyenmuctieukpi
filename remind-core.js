@@ -18,6 +18,11 @@
     sendA: true,
     sendB: true,
     sendC: true,
+    templateD: 'Dạ em chào [người liên hệ] – [tên khách] ạ. Em là [nhân viên] bên Dược phẩm IDECO. Em gửi anh/chị báo giá và chương trình tháng [tháng] để nhà thuốc mình tham khảo ạ. Anh/chị cần em tư vấn thêm sản phẩm nào cứ nhắn em nhé. Em cảm ơn anh/chị!',
+    sendD: false,                    // 4️⃣ Tin khác (báo giá / ảnh / thông báo) — mặc định TẮT
+    dAudience: 'rest',               // rest = mọi KH còn lại (không thuộc nhóm 1–3) · ordered = chỉ KH đã đặt tháng này. 1 KH chỉ nhận 1 tin mỗi lượt.
+    files: { B: [], A: [], C: [], D: [] },   // tệp đính kèm CHUNG theo nhóm: [{id,name,mime,size}]
+    attachOrder: 'after',            // after = lời nhắn trước, tệp sau · before = tệp trước, lời nhắn sau
     dropPct: 30,                     // nhóm C: doanh số tháng này thấp hơn kỳ trước từ 30% trở lên
     prorate: true,                   // so với cùng thời điểm (ngày 5 chỉ so với 5/30 doanh số kỳ trước)
     slots: [{ type: 'month', day: 5, time: '09:00' }, { type: 'month', day: 15, time: '09:00' }],
@@ -49,9 +54,29 @@
     if (!String(s.templateA || '').trim()) s.templateA = d.templateA;
     if (!String(s.templateB || '').trim()) s.templateB = d.templateB;
     if (!String(s.templateC || '').trim()) s.templateC = d.templateC;
+    if (!String(s.templateD || '').trim()) s.templateD = d.templateD;
     s.sendA = s.sendA !== false; s.sendB = s.sendB !== false; s.sendC = s.sendC !== false; s.prorate = s.prorate !== false;
+    s.sendD = s.sendD === true;
+    if (!['rest', 'ordered'].includes(s.dAudience)) s.dAudience = 'rest';
+    if (s.attachOrder !== 'before') s.attachOrder = 'after';
+    const f = s.files && typeof s.files === 'object' ? s.files : {};
+    s.files = {}; RMD.GKEYS.forEach(g => { s.files[g] = RMD.cleanFiles(f[g]); });
     return s;
   };
+  RMD.GKEYS = ['B', 'A', 'C', 'D'];
+  RMD.FILES_PATH = 'huyenDashboardAgent/remindFiles';   // dữ liệu tệp đính kèm chung (base64), mỗi tệp 1 nút
+  RMD.MAX_FILES = 3;
+  RMD.cleanFiles = arr => (Array.isArray(arr) ? arr : arr && typeof arr === 'object' ? Object.values(arr) : [])
+    .filter(x => x && x.id && x.name).slice(0, RMD.MAX_FILES)
+    .map(x => ({ id: String(x.id).replace(/[^\w-]/g, '').slice(0, 40), name: String(x.name).slice(0, 150), mime: String(x.mime || 'application/octet-stream').slice(0, 100), size: Number(x.size) || 0 }));
+  /** Tệp gửi kèm cho nhóm g. own[g] = { mode: 'own'|'none', list } của máy; không có → tệp chung. */
+  RMD.fileMode = (g, own) => { const o = own && own[g]; return o && (o.mode === 'own' || o.mode === 'none') ? o.mode : 'shared'; };
+  RMD.filesFor = (g, cfg, own) => {
+    const m = RMD.fileMode(g, own);
+    return m === 'none' ? [] : m === 'own' ? RMD.cleanFiles(own[g].list) : RMD.normalize(cfg).files[g] || [];
+  };
+  RMD.isImage = f => /^image\//.test(String(f && f.mime || ''));
+  RMD.size = n => n >= 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
   RMD.cleanSlot = function (x) {
     if (!x || typeof x !== 'object') return null;
     const time = /^(\d{1,2}):(\d{2})$/.exec(String(x.time || '').trim());
@@ -235,7 +260,7 @@
     const frac = cfg.prorate ? Math.max(0.1, now.getDate() / new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()) : 1;
     const exNames = RMD.list(cfg.excludeNames), exNotes = RMD.rawList(cfg.excludeNotes).map(x => ({ raw: x, n: RMD.norm(x) })).filter(x => x.n);
     const exSet = new Set((src.excluded || []).map(RMD.robust).filter(Boolean));
-    const A = [], B = [], C = [], skipped = [];
+    const A = [], B = [], C = [], D = [], skipped = [];
     let ordered = 0;
     const topProducts = e => e && e.products.size ? [...e.products.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]) : [];
     const clean = arr => [...new Set(arr.map(p => String(p).replace(/\s+/g, ' ').trim()).filter(Boolean))];
@@ -267,23 +292,29 @@
           note = 'Giảm ' + Math.round((1 - curAmt / (prevAmt * frac)) * 100) + '%' + (cfg.prorate && frac < 1 ? ' (so với cùng thời điểm)' : '');
         }
       }
-      if (!group) return;
-      if (exNames.some(x => nName.includes(x))) return skipped.push({ name, reason: 'Tên nằm trong danh sách không nhắc' });
-      if (cfg.skipExcluded && exSet.has(RMD.robust(name))) return skipped.push({ name, reason: 'KH bị loại ở Module 05' });
+      if (!group) {
+        // 4️⃣ Tin khác: KH không thuộc nhóm 1–3 (hoặc chỉ KH đã đặt) — bỏ qua im lặng nếu không hợp lệ
+        if (!cfg.sendD || (cfg.dAudience === 'ordered' && !orderedNow)) return;
+        group = 'D';
+      }
+      const quiet = group === 'D';
+      if (exNames.some(x => nName.includes(x))) return quiet || skipped.push({ name, reason: 'Tên nằm trong danh sách không nhắc' });
+      if (cfg.skipExcluded && exSet.has(RMD.robust(name))) return quiet || skipped.push({ name, reason: 'KH bị loại ở Module 05' });
       const nt = RMD.norm([c.note, c.status, c.reportNote].filter(Boolean).join(' '));
       const badNote = exNotes.find(x => nt.includes(x.n));
-      if (badNote) return skipped.push({ name, reason: 'Ghi chú có "' + badNote.raw + '"' });
-      if (!RMD.validPhone(c.phone)) return skipped.push({ name, reason: 'Thiếu / sai số điện thoại' });
+      if (badNote) return quiet || skipped.push({ name, reason: 'Ghi chú có "' + badNote.raw + '"' });
+      if (!RMD.validPhone(c.phone)) return quiet || skipped.push({ name, reason: 'Thiếu / sai số điện thoại' });
       const row = { group, code: String(c.code || ''), name, contact: String(c.contact || c.contactPerson || '').trim(),
         phone: RMD.phone(c.phone), staff: String(c.staff || ''), area: String(c.area || ''), products,
         prevAmount: pr ? Math.round(pr.amount) : 0, curAmount: curE ? Math.round(curE.amount) : 0, note };
-      ({ A, B, C })[group].push(row);
+      ({ A, B, C, D })[group].push(row);
     });
     const byPrev = (a, b) => b.prevAmount - a.prevAmount || a.name.localeCompare(b.name, 'vi');
-    A.sort((a, b) => (a.curAmount > 0) - (b.curAmount > 0) || byPrev(a, b));   // chưa đặt gì trước, đặt thiếu SP sau B.sort((a, b) => a.name.localeCompare(b.name, 'vi')); C.sort(byPrev);
+    A.sort((a, b) => (a.curAmount > 0) - (b.curAmount > 0) || byPrev(a, b));   // chưa đặt gì trước, đặt thiếu SP sau
+    B.sort((a, b) => a.name.localeCompare(b.name, 'vi')); C.sort(byPrev); D.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
     if (!curKnown && cfg.sendC) warnings.push('ℹ️ Chưa có dữ liệu đơn KỲ NÀY (Module 05/04) → chưa xét được nhóm C (đơn giảm) và KH thiếu SP.');
     if (!mine.length) warnings.push('⚠️ Không thấy KH nào giao cho "' + me + '" trong Module 02. Chọn lại tên NV từ danh sách.');
-    return { B, A, C, skipped, warnings, stats: { mine: mine.length, ordered, A: A.length, B: B.length, C: C.length, skipped: skipped.length, prevSources, exact } };
+    return { B, A, C, D, skipped, warnings, stats: { mine: mine.length, ordered, A: A.length, B: B.length, C: C.length, D: D.length, skipped: skipped.length, prevSources, exact } };
   };
 
   /* ===================== SOẠN TIN ===================== */
@@ -317,9 +348,10 @@
   RMD.GROUPS = [
     { g: 'B', icon: '1️⃣', label: 'Tháng trước KHÔNG có đơn', short: 'Không có đơn' },
     { g: 'A', icon: '2️⃣', label: 'Không lấy lại sản phẩm kỳ trước', short: 'Không lấy lại SP' },
-    { g: 'C', icon: '3️⃣', label: 'Đơn hàng giảm so với kỳ trước', short: 'Đơn giảm' }
+    { g: 'C', icon: '3️⃣', label: 'Đơn hàng giảm so với kỳ trước', short: 'Đơn giảm' },
+    { g: 'D', icon: '4️⃣', label: 'Tin khác: báo giá · ảnh · thông báo', short: 'Tin khác' }
   ];
-  RMD.gNo = g => ({ B: '1', A: '2', C: '3' })[g] || g;
+  RMD.gNo = g => ({ B: '1', A: '2', C: '3', D: '4' })[g] || g;
   /** Mẫu tin dùng thật: mẫu riêng của máy (nếu đã soạn) → mẫu chung. */
   RMD.templateFor = (g, cfg, own) => {
     const t = own && String(own['template' + g] || '').trim();

@@ -10,8 +10,8 @@
   const RMD = window.HDA_RMD; if (!RMD) return;
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const K_CFG = 'hda_rmd_cfg_v1', K_STAFF = 'hda_rmd_mobile_staff_v1', K_DONE = 'hda_rmd_mobile_done_v1', K_OWN = 'hda_rmd_mobile_tpl_v1';
-  let cfg = RMD.normalize(null), unlocked = false, list = null, walk = null, own = {}, staffList = [], savedStaff = '';
+  const K_CFG = 'hda_rmd_cfg_v1', K_STAFF = 'hda_rmd_mobile_staff_v1', K_DONE = 'hda_rmd_mobile_done_v1', K_OWN = 'hda_rmd_mobile_tpl_v1', K_FILES = 'hda_rmd_mobile_files_v1';
+  let cfg = RMD.normalize(null), unlocked = false, list = null, walk = null, own = {}, ownFiles = {}, editFiles = null, staffList = [], savedStaff = '';
   const copy = async t => { try { await navigator.clipboard.writeText(t); return true; } catch (e) {
     try { const ta = document.createElement('textarea'); ta.value = t; ta.style.cssText = 'position:fixed;opacity:0'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); return ok; } catch (_) { return false; } } };
   const zaloLink = p => 'https://zalo.me/' + RMD.phone(p);
@@ -50,8 +50,13 @@
     <h3>✍️ Mẫu tin của điện thoại này <span class="muted">(lưu riêng trên máy)</span></h3>
     <p class="muted">Ô trống = dùng mẫu chung. Chèn: <span class="rmd-ph">[tên khách]</span> <span class="rmd-ph">[người liên hệ]</span> <span class="rmd-ph">[nhân viên]</span> <span class="rmd-ph">[sản phẩm]</span> <span class="rmd-ph">[tháng]</span></p>
     <label class="lbl">1️⃣ Tháng trước KHÔNG có đơn <textarea id="rmdOwnB" rows="4" class="rmd-tpl"></textarea></label>
+    <div class="rmd-files" data-scope="own" data-g="B"></div>
     <label class="lbl">2️⃣ Không lấy lại SP kỳ trước <textarea id="rmdOwnA" rows="4" class="rmd-tpl"></textarea></label>
+    <div class="rmd-files" data-scope="own" data-g="A"></div>
     <label class="lbl">3️⃣ Đơn hàng giảm <textarea id="rmdOwnC" rows="4" class="rmd-tpl"></textarea></label>
+    <div class="rmd-files" data-scope="own" data-g="C"></div>
+    <label class="lbl">4️⃣ Tin khác — báo giá · ảnh · thông báo <span class="muted" id="rmdDState"></span> <textarea id="rmdOwnD" rows="4" class="rmd-tpl"></textarea></label>
+    <div class="rmd-files" data-scope="own" data-g="D"></div>
     <div class="row wrap end"><button id="rmdOwnFill" class="ghost">📋 Chép mẫu chung</button><button id="rmdOwnClear" class="ghost">↺ Dùng mẫu chung</button><button id="rmdOwnSave" class="primary">💾 Lưu</button></div>
     <p class="muted" id="rmdOwnMsg"></p>
   </div>
@@ -68,12 +73,20 @@
       <p class="muted">Chèn: <span class="rmd-ph">[tên khách]</span> <span class="rmd-ph">[người liên hệ]</span> <span class="rmd-ph">[nhân viên]</span> <span class="rmd-ph">[sản phẩm]</span> <span class="rmd-ph">[tháng]</span></p>
       <label class="chk"><input id="rmdSendB" type="checkbox"> <b>1️⃣</b> Tháng trước KHÔNG có đơn</label>
       <label class="lbl">Mẫu chung 1️⃣ <textarea id="rmdTplB" rows="5" class="rmd-tpl"></textarea></label>
+      <div class="rmd-files" data-scope="shared" data-g="B"></div>
       <label class="chk"><input id="rmdSendA" type="checkbox"> <b>2️⃣</b> Không lấy lại SP kỳ trước</label>
       <label class="lbl">Mẫu chung 2️⃣ <textarea id="rmdTplA" rows="5" class="rmd-tpl"></textarea></label>
+      <div class="rmd-files" data-scope="shared" data-g="A"></div>
       <label class="chk"><input id="rmdSendC" type="checkbox"> <b>3️⃣</b> Đơn hàng giảm so với kỳ trước</label>
       <label class="lbl">Mẫu chung 3️⃣ <textarea id="rmdTplC" rows="5" class="rmd-tpl"></textarea></label>
+      <div class="rmd-files" data-scope="shared" data-g="C"></div>
       <div class="rmd-grid"><label class="lbl">3️⃣ Giảm từ (%) <input id="rmdDrop" type="number" min="5" max="90"></label>
       <label class="chk" style="margin-top:22px"><input id="rmdProrate" type="checkbox"> So cùng thời điểm</label></div>
+      <label class="chk"><input id="rmdSendD" type="checkbox"> <b>4️⃣</b> Tin khác (báo giá / ảnh / thông báo)</label>
+      <label class="lbl">Gửi 4️⃣ cho <select id="rmdDAud"><option value="rest">Mọi KH còn lại</option><option value="ordered">Chỉ KH đã đặt tháng này</option></select></label>
+      <label class="lbl">Mẫu chung 4️⃣ <textarea id="rmdTplD" rows="5" class="rmd-tpl"></textarea></label>
+      <div class="rmd-files" data-scope="shared" data-g="D"></div>
+      <label class="lbl">📎 Thứ tự khi có tệp (máy tính) <select id="rmdAttOrder"><option value="after">Lời nhắn trước → tệp sau</option><option value="before">Tệp trước → lời nhắn sau</option></select></label>
       <div class="lbl">🗓️ Lịch tự gửi trên máy tính</div>
       <div id="rmdSlots"></div>
       <div class="row wrap"><button id="rmdAddMonth" class="ghost">＋ Ngày trong tháng</button><button id="rmdAddWeek" class="ghost">＋ Thứ trong tuần</button></div>
@@ -111,7 +124,8 @@
     const up = RMD.upcoming(cfg, 3);
     $('#rmdSched').innerHTML = '<b>' + esc(cfg.slots.map(RMD.slotText).join(' · ') || 'chưa có mốc') + '</b>' + (up.length ? '<br>3 lần tới: ' + up.map(RMD.when).join(' · ') : '');
     $('#rmdCfgView').innerHTML = '<b>Thứ tự nhắc:</b> ' + RMD.GROUPS.filter(x => cfg['send' + x.g]).map(x => x.icon + ' ' + x.short).join(' → ') +
-      '<details><summary>Xem 3 mẫu tin chung</summary>' + RMD.GROUPS.map(x => '<p><b>' + x.icon + ':</b> ' + esc(cfg['template' + x.g]) + '</p>').join('') + '</details>';
+      (RMD.GKEYS.some(g => cfg.files[g].length) ? '<br><b>📎 Tệp chung:</b> ' + RMD.GROUPS.filter(x => cfg.files[x.g].length).map(x => x.icon + ' ' + cfg.files[x.g].map(f => esc(f.name)).join(', ')).join(' · ') : '') +
+      '<details><summary>Xem mẫu tin chung</summary>' + RMD.GROUPS.map(x => '<p><b>' + x.icon + ':</b> ' + esc(cfg['template' + x.g]) + '</p>').join('') + '</details>';
     paintOwn();
     if (unlocked) fillCfg();
   }
@@ -126,7 +140,9 @@
     return d;
   }
   function fillCfg() {
-    ['A', 'B', 'C'].forEach(g => { $('#rmdSend' + g).checked = cfg['send' + g]; $('#rmdTpl' + g).value = cfg['template' + g]; });
+    RMD.GKEYS.forEach(g => { $('#rmdSend' + g).checked = cfg['send' + g]; $('#rmdTpl' + g).value = cfg['template' + g]; });
+    $('#rmdDAud').value = cfg.dAudience; $('#rmdAttOrder').value = cfg.attachOrder;
+    editFiles = JSON.parse(JSON.stringify(cfg.files)); paintFiles();
     $('#rmdDrop').value = cfg.dropPct; $('#rmdProrate').checked = cfg.prorate;
     const box = $('#rmdSlots'); box.innerHTML = ''; cfg.slots.forEach(s => box.appendChild(slotRow(s)));
     $('#rmdSkipSun').checked = cfg.skipSunday; $('#rmdWinFrom').value = cfg.windowFrom.padStart(5, '0'); $('#rmdWinTo').value = cfg.windowTo.padStart(5, '0');
@@ -151,8 +167,9 @@
       ? { type: 'week', dow: +r.querySelector('[data-k="dow"]').value, time: r.querySelector('[data-k="time"]').value }
       : { type: 'month', day: +r.querySelector('[data-k="day"]').value, time: r.querySelector('[data-k="time"]').value });
     const c = RMD.normalize(Object.assign({}, cfg, {
-      sendA: $('#rmdSendA').checked, sendB: $('#rmdSendB').checked, sendC: $('#rmdSendC').checked,
-      templateA: $('#rmdTplA').value.trim(), templateB: $('#rmdTplB').value.trim(), templateC: $('#rmdTplC').value.trim(), dropPct: +$('#rmdDrop').value, prorate: $('#rmdProrate').checked, slots,
+      sendA: $('#rmdSendA').checked, sendB: $('#rmdSendB').checked, sendC: $('#rmdSendC').checked, sendD: $('#rmdSendD').checked,
+      templateA: $('#rmdTplA').value.trim(), templateB: $('#rmdTplB').value.trim(), templateC: $('#rmdTplC').value.trim(), templateD: $('#rmdTplD').value.trim(), dropPct: +$('#rmdDrop').value, prorate: $('#rmdProrate').checked, slots,
+      dAudience: $('#rmdDAud').value, attachOrder: $('#rmdAttOrder').value, files: editFiles || cfg.files,
       skipSunday: $('#rmdSkipSun').checked, windowFrom: $('#rmdWinFrom').value, windowTo: $('#rmdWinTo').value,
       perDay: +$('#rmdPerDay').value, perMonth: +$('#rmdPerMonth').value, excludeNames: $('#rmdExName').value, hiddenStaff: $('#rmdHidden').value
     }));
@@ -192,17 +209,121 @@
   $('#rmdStaffReload').onclick = () => { $('#rmdMsg').textContent = '⏳ Đang tải lại danh sách NV…'; fillStaffList().then(() => { if (/Đang tải/.test($('#rmdMsg').textContent)) $('#rmdMsg').textContent = '✅ ' + staffList.length + ' nhân viên.'; }); };
 
   /* ---------------- ✍️ mẫu tin riêng của điện thoại ---------------- */
-  const ownCollect = () => { const t = {}; ['A', 'B', 'C'].forEach(g => { const v = $('#rmdOwn' + g).value.trim(); if (v) t['template' + g] = v; }); return t; };
+  const ownCollect = () => { const t = {}; RMD.GKEYS.forEach(g => { const v = $('#rmdOwn' + g).value.trim(); if (v) t['template' + g] = v; }); return t; };
   function paintOwn(force) {
-    ['A', 'B', 'C'].forEach(g => { const ta = $('#rmdOwn' + g); if (force || document.activeElement !== ta) ta.value = own['template' + g] || ''; ta.placeholder = '(Mẫu chung) ' + cfg['template' + g]; });
+    paintFiles();
+    RMD.GKEYS.forEach(g => { const ta = $('#rmdOwn' + g); if (force || document.activeElement !== ta) ta.value = own['template' + g] || ''; ta.placeholder = '(Mẫu chung) ' + cfg['template' + g]; });
   }
-  $('#rmdOwnFill').onclick = () => ['A', 'B', 'C'].forEach(g => { if (!$('#rmdOwn' + g).value.trim()) $('#rmdOwn' + g).value = cfg['template' + g]; });
-  $('#rmdOwnClear').onclick = async () => { if (!confirm('Dùng lại 3 mẫu chung?')) return; own = {}; await chrome.storage.local.set({ [K_OWN]: own }); paintOwn(true); $('#rmdOwnMsg').textContent = '✅ Dùng mẫu chung.'; if (list) doPreview(); };
+  $('#rmdOwnFill').onclick = () => RMD.GKEYS.forEach(g => { if (!$('#rmdOwn' + g).value.trim()) $('#rmdOwn' + g).value = cfg['template' + g]; });
+  $('#rmdOwnClear').onclick = async () => { if (!confirm('Dùng lại mẫu chung?')) return; own = {}; await chrome.storage.local.set({ [K_OWN]: own }); paintOwn(true); $('#rmdOwnMsg').textContent = '✅ Dùng mẫu chung.'; if (list) doPreview(); };
   $('#rmdOwnSave').onclick = async () => {
     own = ownCollect(); await chrome.storage.local.set({ [K_OWN]: own }); paintOwn(true);
     $('#rmdOwnMsg').textContent = '✅ Đã lưu trên điện thoại này' + (Object.keys(own).length ? ' (' + Object.keys(own).length + ' mẫu riêng).' : ' — đang dùng mẫu chung.');
     if (list) doPreview();
   };
+
+  /* ---------------- 📎 tệp đính kèm (báo giá / ảnh) ----------------
+   * Tệp CHUNG: Firebase remindFiles/<id> (máy tính & điện thoại dùng chung). Tệp RIÊNG điện thoại: IndexedDB.
+   * Điện thoại không gửi Zalo ngầm được → dùng nút Chia sẻ của máy: chọn Zalo → chọn đúng KH → Gửi. */
+  const IDB = (() => {
+    let dbp = null;
+    const open = () => dbp || (dbp = new Promise((res, rej) => { const r = indexedDB.open('hda_rmd_files', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }));
+    const tx = (mode, fn) => open().then(db => new Promise((res, rej) => { const t = db.transaction('f', mode), st = t.objectStore('f'); const q = fn(st); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); }));
+    return { get: k => tx('readonly', s => s.get(k)), put: (k, v) => tx('readwrite', s => s.put(v, k)), del: k => tx('readwrite', s => s.delete(k)) };
+  })();
+  const ACCEPT = 'image/*,.pdf,.xls,.xlsx,.doc,.docx,.ppt,.pptx';
+  const MAX_OWN = 10 * 1024 * 1024, MAX_SHARED = 5 * 1024 * 1024;
+  const newId = () => 'f' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const readFile = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(new Error('Không đọc được ' + f.name)); r.readAsDataURL(f); });
+  async function fileData(meta) {
+    let d = await IDB.get(meta.id).catch(() => null);
+    if (d) return d;
+    const v = await HDA.fbGet(HDA_SHARED.db, RMD.FILES_PATH + '/' + meta.id).catch(() => null);
+    d = v && typeof v.data === 'string' ? v.data : '';
+    if (d) await IDB.put(meta.id, d).catch(() => {});
+    return d;
+  }
+  async function toFile(meta) {
+    const d = await fileData(meta); if (!d) throw new Error('Chưa tải được tệp ' + meta.name);
+    const blob = await (await fetch(d)).blob();
+    return new File([blob], meta.name, { type: meta.mime || blob.type });
+  }
+  const chip = (f, del) => '<span class="rmd-file">' + (RMD.isImage(f) ? '🖼️' : '📄') + ' ' + esc(f.name.length > 28 ? f.name.slice(0, 25) + '…' : f.name) + ' <i>' + RMD.size(f.size) + '</i>' + (del ? ' <button class="rmd-fdel" data-id="' + esc(f.id) + '">✕</button>' : '') + '</span>';
+  function paintFiles() {
+    view.querySelectorAll('.rmd-files').forEach(box => {
+      const g = box.dataset.g;
+      if (box.dataset.scope === 'shared') {
+        const L = (editFiles || cfg.files)[g] || [];
+        box.innerHTML = '<span class="muted">📎 Tệp chung:</span> ' + (L.length ? L.map(f => chip(f, true)).join(' ') : '<span class="muted">(chưa có)</span>') +
+          (L.length < RMD.MAX_FILES ? ' <label class="rmd-fadd">＋ Báo giá / ảnh<input type="file" accept="' + ACCEPT + '" hidden></label>' : '');
+        return;
+      }
+      const mode = RMD.fileMode(g, ownFiles), L = RMD.filesFor(g, cfg, ownFiles);
+      box.innerHTML = '<span class="muted">📎 Gửi kèm:</span> <select class="rmd-fmode"><option value="shared"' + (mode === 'shared' ? ' selected' : '') + '>Tệp chung (' + (cfg.files[g] || []).length + ')</option><option value="own"' + (mode === 'own' ? ' selected' : '') + '>Tệp riêng điện thoại</option><option value="none"' + (mode === 'none' ? ' selected' : '') + '>Không gửi tệp</option></select> ' +
+        L.map(f => chip(f, mode === 'own')).join(' ') + (mode === 'own' && L.length < RMD.MAX_FILES ? ' <label class="rmd-fadd">＋ Báo giá / ảnh<input type="file" accept="' + ACCEPT + '" multiple hidden></label>' : '');
+    });
+    const d = $('#rmdDState'); if (d) d.textContent = cfg.sendD ? '(đang bật)' : '(Quản lý bật ở Cài đặt chung)';
+  }
+  const saveOwnFiles = () => chrome.storage.local.set({ [K_FILES]: ownFiles });
+  view.addEventListener('change', async e => {
+    const box = e.target.closest('.rmd-files'); if (!box) return;
+    const g = box.dataset.g, scope = box.dataset.scope;
+    if (e.target.classList.contains('rmd-fmode')) {
+      const m = e.target.value;
+      if (m === 'shared') delete ownFiles[g]; else ownFiles[g] = { mode: m, list: (ownFiles[g] && ownFiles[g].list) || [] };
+      await saveOwnFiles(); paintFiles(); if (list) doPreview(); return;
+    }
+    if (e.target.type !== 'file' || !e.target.files.length) return;
+    const msgEl = scope === 'shared' ? $('#rmdCfgMsg') : $('#rmdOwnMsg');
+    for (const f of [...e.target.files]) {
+      try {
+        if (f.size > (scope === 'shared' ? MAX_SHARED : MAX_OWN)) throw new Error(f.name + ' ' + RMD.size(f.size) + ' — tối đa ' + RMD.size(scope === 'shared' ? MAX_SHARED : MAX_OWN));
+        msgEl.textContent = '⏳ Đang lưu ' + f.name + '…';
+        const data = await readFile(f), meta = { id: newId(), name: f.name.slice(0, 150), mime: f.type || 'application/octet-stream', size: f.size };
+        if (scope === 'shared') {
+          await HDA.fbPut(HDA_SHARED.db, RMD.FILES_PATH + '/' + meta.id, Object.assign({}, meta, { data, at: Date.now() }));
+          await IDB.put(meta.id, data);
+          editFiles[g] = (editFiles[g] || []).concat(meta).slice(0, RMD.MAX_FILES);
+          msgEl.textContent = '✅ Đã tải ' + f.name + ' lên — bấm 💾 Lưu để mọi máy dùng.';
+        } else {
+          const cur = (ownFiles[g] && ownFiles[g].list) || [];
+          if (cur.length >= RMD.MAX_FILES) throw new Error('Mỗi nhóm tối đa ' + RMD.MAX_FILES + ' tệp.');
+          await IDB.put(meta.id, data);
+          ownFiles[g] = { mode: 'own', list: cur.concat(meta) }; await saveOwnFiles();
+          msgEl.textContent = '✅ Đã lưu ' + f.name + ' trên điện thoại.';
+        }
+      } catch (err) { msgEl.textContent = '⚠️ ' + (err.message || err); break; }
+    }
+    paintFiles(); if (list && scope === 'own') doPreview();
+  });
+  view.addEventListener('click', async e => {
+    const b = e.target.closest('.rmd-fdel'); if (!b) return;
+    e.preventDefault();
+    const box = b.closest('.rmd-files'), g = box.dataset.g;
+    if (box.dataset.scope === 'shared') { editFiles[g] = (editFiles[g] || []).filter(f => f.id !== b.dataset.id); paintFiles(); return; }
+    if (ownFiles[g] && ownFiles[g].list) { ownFiles[g].list = ownFiles[g].list.filter(f => f.id !== b.dataset.id); await IDB.del(b.dataset.id).catch(() => {}); await saveOwnFiles(); paintFiles(); if (list) doPreview(); }
+  });
+  /** Chuẩn bị sẵn tệp (để nút Chia sẻ bấm là mở ngay — điện thoại chỉ cho chia sẻ ngay sau khi chạm). */
+  const prepared = new Map();
+  function prepare(t) {
+    if (!t.files || !t.files.length) return Promise.resolve([]);
+    const k = t.files.map(f => f.id).join(',');
+    if (!prepared.has(k)) prepared.set(k, Promise.all(t.files.map(toFile)).catch(e => { prepared.delete(k); throw e; }));
+    return prepared.get(k);
+  }
+  async function shareFiles(t) {
+    let files;
+    try { files = await prepare(t); } catch (e) { $('#rmdMsg').textContent = '⚠️ ' + e.message; return false; }
+    void copy(t.msg);   // không chờ: iPhone chỉ cho mở bảng chia sẻ ngay sau khi chạm
+    if (navigator.canShare && navigator.canShare({ files })) {
+      try { await navigator.share({ files, text: t.msg }); $('#rmdMsg').textContent = '📎 Trong Zalo: chọn đúng ' + t.name + ' → Gửi. Nếu Zalo không kèm lời nhắn: giữ ô chat → Dán.'; return true; }
+      catch (e) { if (e && e.name === 'AbortError') return false; }
+    }
+    // máy không hỗ trợ chia sẻ tệp → tải tệp về để đính kèm tay
+    files.forEach(f => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); });
+    $('#rmdMsg').textContent = '⬇️ Máy không hỗ trợ chia sẻ tệp — đã tải ' + files.length + ' tệp về. Trong Zalo bấm 📎 để đính kèm.';
+    return true;
+  }
 
   /* ---------------- sổ đã nhắc (Firebase dùng chung + bản trên máy) ---------------- */
   const sentPath = (st, phone) => RMD.SENT_PATH + '/' + month() + '/' + RMD.staffKey(st) + (phone ? '/' + RMD.fbKey(phone) : '');
@@ -230,16 +351,16 @@
       let book = {}; try { book = (await HDA.fbGet(HDA_SHARED.db, sentPath(st))) || {}; } catch (e) {}
       const done = await localDone(), now = Date.now(), ctx = { staff: st, staffShort: RMD.staffDisplay(st), now };
       const targets = [];
-      const take = (arr, tpl) => arr.forEach(r => {
+      const take = (arr, tpl, files) => arr.forEach(r => {
         const e = book[RMD.fbKey(r.phone)];
         let why = '';
         if (e && (Number(e.count) || 0) >= cfg.perMonth) why = 'Đã nhắc ' + e.count + ' lần trong tháng';
         else if (e && cfg.minGapDays && e.last && now - e.last < cfg.minGapDays * 86400000) why = 'Vừa nhắc ' + Math.max(1, Math.round((now - e.last) / 86400000)) + ' ngày trước';
         if (why) { cls.skipped.push({ name: r.name, reason: why }); return; }
-        targets.push(Object.assign({}, r, { msg: RMD.fill(tpl, r, ctx), state: (done.items[r.phone] || {}).status || '' }));
+        targets.push(Object.assign({}, r, { msg: RMD.fill(tpl, r, ctx), files, state: (done.items[r.phone] || {}).status || '' }));
       });
       // THỨ TỰ ƯU TIÊN 1️⃣ B → 2️⃣ A → 3️⃣ C; mẫu riêng của điện thoại (nếu có) → mẫu chung
-      RMD.GROUPS.forEach(({ g }) => { if (cfg['send' + g]) take(cls[g] || [], RMD.templateFor(g, cfg, own)); });
+      RMD.GROUPS.forEach(({ g }) => { if (cfg['send' + g]) take(cls[g] || [], RMD.templateFor(g, cfg, own), RMD.filesFor(g, cfg, ownFiles)); });
       list = { staff: st, targets, skipped: cls.skipped, warnings: cls.warnings, stats: cls.stats };
       $('#rmdMsg').textContent = '';
       paint();
@@ -254,12 +375,15 @@
     $('#rmdStats').innerHTML = '<b>' + esc(r.staff) + '</b>: ' + r.stats.mine + ' KH · đã đặt ' + r.stats.ordered + ' · cần nhắc <b>' + r.targets.length + '</b> (' + RMD.GROUPS.map(x => x.icon + ' ' + r.targets.filter(t => t.group === x.g).length).join(' · ') + ') · còn <b>' + left + '</b> · bỏ qua ' + r.skipped.length;
     $('#rmdWarn').innerHTML = (r.warnings || []).map(w => '<p class="rmd-warn">' + esc(w) + '</p>').join('');
     const item = (t, i) => '<details class="rmd-item' + (t.state ? ' done' : '') + '"><summary>' + (t.state === 'ok' ? '✅ ' : t.state === 'skip' ? '⏭ ' : '') + '<span class="rmd-g g' + t.group + '">' + RMD.gNo(t.group) + '</span> <b>' + esc(t.name) + '</b> · ' + esc(t.contact || '—') +
-      (t.note ? ' <span class="rmd-note2">' + esc(t.note) + '</span>' : '') + '</summary><div class="rmd-msg">' + esc(t.msg) + '</div><div class="row wrap rmd-acts"><button class="primary" data-go="' + i + '">💬 Chép tin & mở Zalo</button><button class="ghost" data-ok="' + i + '">✅ Đã gửi</button><button class="ghost" data-skip="' + i + '">⏭ Bỏ qua</button></div></details>';
+      (t.note ? ' <span class="rmd-note2">' + esc(t.note) + '</span>' : '') + (t.files && t.files.length ? ' <span class="rmd-fn">📎 ' + t.files.length + '</span>' : '') + '</summary><div class="rmd-msg">' + esc(t.msg) + '</div>' +
+      (t.files && t.files.length ? '<div class="rmd-att">' + t.files.map(f => chip(f)).join(' ') + '</div>' : '') + '<div class="row wrap rmd-acts"><button class="primary" data-go="' + i + '">💬 Chép tin & mở Zalo</button>' + (t.files && t.files.length ? '<button class="ghost" data-share="' + i + '">📎 Chia sẻ tệp vào Zalo</button>' : '') + '<button class="ghost" data-ok="' + i + '">✅ Đã gửi</button><button class="ghost" data-skip="' + i + '">⏭ Bỏ qua</button></div></details>';
     const idx = r.targets.map((t, i) => [t, i]);
     $('#rmdList').innerHTML = RMD.GROUPS.map(x => { const L = idx.filter(y => y[0].group === x.g); return L.length ? '<div class="rmd-h">' + x.icon + ' ' + x.label + ' (' + L.length + ')</div>' + L.map(y => item(y[0], y[1])).join('') : ''; }).join('') +
       (!r.targets.length ? '<p class="muted">🎉 Không có KH cần nhắc.</p>' : '') +
       (r.skipped.length ? '<details class="rmd-skip"><summary>Bỏ qua ' + r.skipped.length + ' KH</summary>' + r.skipped.map(s => '<div>• ' + esc(s.name) + ' — <span class="muted">' + esc(s.reason) + '</span></div>').join('') + '</details>' : '');
     $('#rmdList').querySelectorAll('[data-go]').forEach(b => b.onclick = () => openZalo(r.targets[+b.dataset.go]));
+    $('#rmdList').querySelectorAll('[data-share]').forEach(b => { const t = r.targets[+b.dataset.share]; b.onclick = () => shareFiles(t); });
+    $('#rmdList').querySelectorAll('details.rmd-item').forEach((d, k) => d.addEventListener('toggle', () => { const b = d.querySelector('[data-share]'); if (d.open && b) prepare(r.targets[+b.dataset.share]).catch(() => {}); }));
     $('#rmdList').querySelectorAll('[data-ok]').forEach(b => b.onclick = async () => { const t = r.targets[+b.dataset.ok]; t.state = 'ok'; await markSent(t); paint(); });
     $('#rmdList').querySelectorAll('[data-skip]').forEach(b => b.onclick = async () => { const t = r.targets[+b.dataset.skip]; t.state = 'skip'; await markLocal(t.phone, 'skip'); paint(); });
   }
@@ -285,13 +409,15 @@
     box.innerHTML = '<div class="muted">Còn ' + pending.length + ' KH · <span class="rmd-g g' + t.group + '">' + RMD.gNo(t.group) + '</span> ' + esc((RMD.GROUPS.find(x => x.g === t.group) || {}).short || '') + (t.note ? ' · ' + esc(t.note) : '') + '</div>' +
       '<h3>' + esc(t.name) + '</h3><p class="muted">' + esc(t.contact || '—') + ' · ' + esc(t.phone) + (t.products && t.products.length ? ' · ' + esc(t.products.join(', ')) : '') + '</p>' +
       '<div class="rmd-msg">' + esc(t.msg) + '</div>' +
+      (t.files && t.files.length ? '<div class="rmd-att">📎 ' + t.files.map(f => chip(f)).join(' ') + '</div><p class="muted">Bước 1: 💬 gửi lời nhắn · Bước 2: 📎 Chia sẻ tệp → chọn Zalo → chọn đúng ' + esc(t.name) + ' → Gửi.</p>' : '') +
       (walk.opened
-        ? '<p class="rmd-ask">Đã gửi tin cho <b>' + esc(t.name) + '</b> chưa?</p><div class="row wrap"><button class="primary" id="rwOk">✅ Đã gửi → KH tiếp</button><button class="ghost" id="rwAgain">↻ Mở lại Zalo</button><button class="ghost" id="rwSkip">⏭ Bỏ qua</button></div>'
-        : '<div class="row wrap"><button class="primary big" id="rwGo">💬 Chép tin & mở Zalo</button><button class="ghost" id="rwSkip">⏭ Bỏ qua</button></div>') +
+        ? '<p class="rmd-ask">Đã gửi tin' + (t.files && t.files.length ? ' và tệp' : '') + ' cho <b>' + esc(t.name) + '</b> chưa?</p><div class="row wrap">' + (t.files && t.files.length ? '<button class="primary" id="rwShare">📎 Chia sẻ tệp vào Zalo</button>' : '') + '<button class="primary" id="rwOk">✅ Đã gửi → KH tiếp</button><button class="ghost" id="rwAgain">↻ Mở lại Zalo</button><button class="ghost" id="rwSkip">⏭ Bỏ qua</button></div>'
+        : '<div class="row wrap"><button class="primary big" id="rwGo">💬 Chép tin & mở Zalo</button>' + (t.files && t.files.length ? '<button class="ghost" id="rwShare">📎 Chia sẻ tệp</button>' : '') + '<button class="ghost" id="rwSkip">⏭ Bỏ qua</button></div>') +
       '<div class="row end"><button class="ghost" id="rwStop">■ Dừng</button></div>';
     const go = async () => { walk.opened = true; await openZalo(t); walkPaint(); };
     if ($('#rwGo')) $('#rwGo').onclick = go;
     if ($('#rwAgain')) $('#rwAgain').onclick = go;
+    if ($('#rwShare')) { prepare(t).catch(() => {}); $('#rwShare').onclick = async () => { walk.opened = true; await shareFiles(t); walkPaint(); }; }
     if ($('#rwOk')) $('#rwOk').onclick = async () => { t.state = 'ok'; await markSent(t); walk.opened = false; paint(); walkPaint(); };
     $('#rwSkip').onclick = async () => { t.state = 'skip'; await markLocal(t.phone, 'skip'); walk.opened = false; paint(); walkPaint(); };
     $('#rwStop').onclick = () => { walk = null; walkPaint(); };
@@ -363,6 +489,7 @@
   (async () => {
     savedStaff = (await chrome.storage.local.get(K_STAFF))[K_STAFF] || '';
     own = (await chrome.storage.local.get(K_OWN))[K_OWN] || {};
+    ownFiles = (await chrome.storage.local.get(K_FILES))[K_FILES] || {};
     paintStaff();
     await loadCfg(); await fillStaffList();
   })();
