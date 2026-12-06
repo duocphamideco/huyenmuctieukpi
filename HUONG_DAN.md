@@ -1,4 +1,4 @@
-# HUYỀN QUẢN LÝ KPI - KHÁCH HÀNG · bản điện thoại (v1.0.15)
+# HUYỀN QUẢN LÝ KPI - KHÁCH HÀNG · bản điện thoại (v1.0.16)
 
 Ứng dụng web cài lên màn hình chính (PWA), chạy trên **Chrome Android** và **Safari iPhone/iPad**.
 Dùng chung lõi với bản máy tính (Huyền KPI 1.5.0 trong IDECO SUITE).
@@ -78,6 +78,20 @@ Biểu tượng logo IDECO xuất hiện trên màn hình chính, mở ra toàn 
 - Mở ứng dụng vào ngày nhắc (mặc định 5 & 15, theo lịch chung) → Huyền tự lọc KH của bạn và hiện bảng: **▶ Gửi lần lượt / Để sau 2 giờ / Đã nhắc rồi**. Quay lại ứng dụng hoặc mở cả ngày → 30 phút Huyền kiểm tra lại.
 - Trên điện thoại, Huyền **tự chuyển sang Zalo đúng khung chat của KH** và đã chép sẵn tin; anh/chị chỉ cần **Dán → Gửi** (Android/iPhone không cho ứng dụng tự bấm Gửi trong Zalo). Muốn gửi tự động 100% thì dùng máy tính có IDECO SUITE.
 - Tên không phải NV kinh doanh (mặc định *Hoàng Trung Thuần*) bị ẩn khỏi danh sách chọn nhân viên. Sửa ở 📨 Nhắc → Mẫu tin · Lịch (mật khẩu Cài đặt) → ô "Ẩn khỏi danh sách nhân viên".
+
+## 3l. Bản 1.0.16 — ⭐ Huyền chấm KPI
+- **⭐ Tab KPI — Huyền chấm KPI thông minh** (Bảng 5 khen thưởng · Bảng 6 vi phạm của menu KPI tổ chức):
+  1. Chọn **nhân viên** trong danh sách thả xuống. Danh sách chính là danh mục khai ở BẢNG ĐÁNH GIÁ của KPI tổ chức. Huyền tự chọn bảng KPI mới nhất của người đó; đổi kỳ được ở ô "Bảng KPI".
+  2. Gõ góp ý, hoặc chọn hạng mục từ 2 danh sách **Bảng 5 – khen thưởng** / **Bảng 6 – vi phạm** để chèn sẵn dòng, rồi ghi thêm minh chứng.
+  3. Bấm **🤖 Huyền chấm điểm**. Huyền hiểu góp ý (AI, nếu chưa có AI thì so khớp từ khóa), tự mở đúng bảng KPI của nhân viên đó rồi:
+     - Vi phạm: cộng thêm số lần (đang 1 → 2). Nói "2 lần" thì cộng 2.
+     - Khen thưởng: tích "Đạt". Mỗi mục chỉ tính 1 lần/kỳ; đã đạt thì chỉ thêm ghi chú.
+     - Ghi "ngày/tháng: nội dung" vào cột minh chứng, rồi bấm **Lưu lại** (tự đồng bộ BẢNG ĐÁNH GIÁ).
+  4. Bỏ tích "Tự lưu ngay" nếu muốn xem đề xuất trước, sửa số lần/ghi chú, bấm ✕ bỏ dòng, rồi mới bấm **✅ Áp dụng & Lưu**.
+  5. **↩ Hoàn tác** trả đúng số lần / ô tích / ghi chú cũ và lưu lại. Mục "Lần chấm gần đây" giữ 30 lần trên máy.
+  6. **Xuất PDF / Excel** bảng KPI (Bảng 1–6, tổng điểm, nhận xét). **PDF mẫu ứng dụng** bấm chính nút "Xuất file PDF" của trang KPI.
+  7. Hỏi ngay trong khung Chat cũng được: "Vy sai sót số liệu kinh doanh ngày 3/12", "Hoài trễ deadline 2 lần", "xuất Excel KPI của Hoài" → Huyền chuyển sang tab ⭐ KPI và làm luôn.
+- Trên điện thoại, trang KPI chạy ẩn trong ứng dụng; bấm 🌐 Mở trang KPI để xem ở tab Màn hình.
 
 ## 3k. Bản 1.0.15 — gửi kèm báo giá / ảnh và nhóm 4️⃣ Tin khác
 - **📎 Mỗi nhóm gửi kèm được tối đa 3 tệp** (báo giá PDF/Excel/Word hoặc ảnh).

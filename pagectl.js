@@ -3,7 +3,7 @@
  * Chỉ làm những gì người dùng làm bằng tay: đăng nhập, mở module, bấm, nhập, lọc, đọc.
  * Không ghi/xóa dữ liệu Firebase. */
 (function () {
-  if (window.__HDA__ && window.__HDA__.v === 8) return;
+  if (window.__HDA__ && window.__HDA__.v === 9) return;
 
   const norm = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -421,5 +421,110 @@
     const t = String(el.innerText || '').replace(/\n{3,}/g, '\n\n').trim();
     return { ok: true, text: t.slice(0, Number(maxText) || 12000), length: t.length };
   }
-  window.__HDA__ = { v: 8, clickIn, readSel, autoConfirm, clickAll, moduleVar, waitFor, ordersEnsureStaff, probe, unlock, frameUnlock, openModule, read, click, fill, ordersData, ordersFilterStaff, ordersShowOnly };
+
+  /* ----------------------------- ⭐ KPI TỔ CHỨC: CHẤM BẢNG 5 / BẢNG 6 -----------------------------
+   * Làm đúng như người dùng: mở KPI tổ chức → mở bảng KPI của nhân viên → tích thưởng / tăng số lần lỗi → ghi chú → bấm "Lưu lại".
+   * Hộp thông báo / xác nhận sau khi lưu được tự đóng (không chuyển sang danh sách). */
+  function kpiWin() {
+    const fr = activeFrame();
+    try { const w = fr && fr.contentWindow; if (w && w.document.getElementById('bonusTableBody') && typeof w.loadKpiToForm === 'function') return w; } catch (e) {}
+    return null;
+  }
+  async function kpiOpen() {
+    if (kind() !== 'kpi') return { ok: false, error: 'Đây không phải trang AI-AGENT MỤC TIÊU KPI' };
+    let w = kpiWin();
+    if (!w) {
+      const r = await openModule('apps/KPI_TO_CHUC.html');
+      if (!r.ok) return r;
+      for (let i = 0; i < 80 && !(w = kpiWin()); i++) await sleep(250);
+    }
+    if (!w) return { ok: false, error: 'Chưa mở được trang KPI tổ chức' };
+    try { w.eval("typeof show==='function'&&show('source')"); } catch (e) {}
+    return { ok: true, w };
+  }
+  async function kpiLoad(w, recordId) {
+    try { w.eval("try{kpiListModal.style.display='none'}catch(e){}"); } catch (e) {}
+    w.loadKpiToForm(String(recordId));
+    for (let i = 0; i < 80; i++) {
+      await sleep(200);
+      let cur = ''; try { cur = w.eval('typeof currentKpiId!=="undefined"?currentKpiId:""'); } catch (e) {}
+      const form = w.document.getElementById('mainKpiForm');
+      if (String(cur) === String(recordId) && form && form.style.display !== 'none' && w.document.querySelector('#bonusTableBody tr') && w.document.querySelector('#penaltyTableBody tr')) { await sleep(500); return true; }
+    }
+    return false;
+  }
+  const kpiRowOf = (w, body, it) => {
+    const rows = [...w.document.querySelectorAll('#' + body + ' tr')];
+    return rows.find(tr => tr.dataset.key === it.key) || (it.label ? rows.find(tr => norm(tr.dataset.label) === norm(it.label)) : null) || null;
+  };
+  function kpiState(w) {
+    const bonus = [...w.document.querySelectorAll('#bonusTableBody tr')].map(tr => ({ key: tr.dataset.key, label: tr.dataset.label, rate: Number(tr.dataset.rate) || 0, checked: tr.querySelector('.bon-check').checked, note: tr.querySelector('.bon-note').value }));
+    const penalty = [...w.document.querySelectorAll('#penaltyTableBody tr')].map(tr => ({ key: tr.dataset.key, label: tr.dataset.label, rate: Number(tr.dataset.rate) || 0, count: parseInt(tr.querySelector('.pen-count').value, 10) || 0, note: tr.querySelector('.pen-note').value }));
+    let sc = null; try { sc = JSON.parse(JSON.stringify(w.eval('calculateAllScores()'))); } catch (e) {}
+    const g = id => (w.document.getElementById(id) || {}).value || '';
+    return { recordId: (() => { try { return String(w.eval('currentKpiId') || ''); } catch (e) { return ''; } })(), name: g('creatorName'), dept: g('department'), date: g('creationDate'), bonus, penalty,
+      scores: sc ? { base: sc.baseTotal, bonus: sc.bonus && sc.bonus.evaluation, penalty: sc.penalty && sc.penalty.points, total: sc.total } : null };
+  }
+  /** spec: { recordId, bonus:[{key,label,mode:'add'|'set',checked,note}], penalty:[{key,label,mode:'add'|'set',add,count,note}], save } */
+  async function kpiApply(spec) {
+    spec = spec || {};
+    const o = await kpiOpen(); if (!o.ok) return o; const w = o.w;
+    if (!spec.recordId) return { ok: false, error: 'Thiếu mã bảng KPI' };
+    if (!(await kpiLoad(w, spec.recordId))) return { ok: false, error: 'Không mở được bảng KPI ' + spec.recordId };
+    const before = kpiState(w), missing = [], changed = [];
+    const fire = (el, ...evs) => evs.forEach(e => el.dispatchEvent(new w.Event(e, { bubbles: true })));
+    const addNote = (old, add) => { old = String(old || '').trim(); add = String(add || '').trim(); if (!add || old.indexOf(add) >= 0) return old; return (old ? old + ' | ' : '') + add; };
+    (spec.bonus || []).forEach(it => {
+      const tr = kpiRowOf(w, 'bonusTableBody', it); if (!tr) { missing.push('Thưởng: ' + (it.label || it.key)); return; }
+      const cb = tr.querySelector('.bon-check'), nt = tr.querySelector('.bon-note');
+      const want = it.mode === 'set' ? !!it.checked : true;
+      if (cb.checked !== want) { cb.checked = want; fire(cb, 'input', 'change'); }
+      const note = it.mode === 'set' ? String(it.note || '') : addNote(nt.value, it.note);
+      if (nt.value !== note) { setValue(nt, note); }
+      changed.push({ table: 'bonus', key: tr.dataset.key, label: tr.dataset.label });
+    });
+    (spec.penalty || []).forEach(it => {
+      const tr = kpiRowOf(w, 'penaltyTableBody', it); if (!tr) { missing.push('Vi phạm: ' + (it.label || it.key)); return; }
+      const inp = tr.querySelector('.pen-count'), nt = tr.querySelector('.pen-note');
+      const max = Number(inp.max) || 20, cur = parseInt(inp.value, 10) || 0;
+      const want = Math.max(0, Math.min(max, it.mode === 'set' ? (parseInt(it.count, 10) || 0) : cur + Math.max(1, parseInt(it.add, 10) || 1)));
+      if (want !== cur) setValue(inp, String(want));
+      const note = it.mode === 'set' ? String(it.note || '') : addNote(nt.value, it.note);
+      if (nt.value !== note) setValue(nt, note);
+      changed.push({ table: 'penalty', key: tr.dataset.key, label: tr.dataset.label });
+    });
+    try { w.eval('calculateAllScores()'); } catch (e) {}
+    const after = kpiState(w);
+    if (!changed.length) return { ok: false, error: 'Không tìm thấy hạng mục cần chấm trong bảng KPI', missing, before, after };
+    if (spec.save === false) return { ok: true, saved: false, before, after, missing };
+    // Lưu: tự đóng hộp thông báo, không chuyển sang danh sách
+    const msgs = [], oa = w.alert, oc = w.confirm;
+    w.alert = m => { msgs.push(String(m)); };
+    w.confirm = m => { msgs.push(String(m)); return false; };
+    try {
+      const btn = w.document.getElementById('saveKpiBtn');
+      if (!btn) return { ok: false, error: 'Không thấy nút Lưu lại', before, after };
+      realClick(btn);
+      for (let i = 0; i < 75 && !msgs.some(m => /^\s*(✅|❌)|Vui lòng/.test(m)); i++) await sleep(200);
+    } finally { setTimeout(() => { w.alert = oa; w.confirm = oc; }, 300); }
+    const okMsg = msgs.find(m => /^\s*✅/.test(m)), errMsg = msgs.find(m => /^\s*❌|Vui lòng/.test(m));
+    if (!okMsg) return { ok: false, error: errMsg ? clip(errMsg, 240) : 'Chưa thấy xác nhận lưu (mạng chậm?) — mở trang KPI kiểm tra lại.', before, after, missing };
+    return { ok: true, saved: true, synced: /đồng bộ sang BẢNG ĐÁNH GIÁ/.test(okMsg) && !/chưa tự đồng bộ/.test(okMsg), before, after: kpiState(w), missing };
+  }
+  /** Đọc bảng KPI đang lưu (mở trang nếu cần). */
+  async function kpiRead(recordId) {
+    const o = await kpiOpen(); if (!o.ok) return o;
+    if (recordId && !(await kpiLoad(o.w, recordId))) return { ok: false, error: 'Không mở được bảng KPI ' + recordId };
+    return { ok: true, state: kpiState(o.w) };
+  }
+  /** Xuất PDF bằng chính nút "Xuất file PDF" của ứng dụng KPI. */
+  async function kpiPdf(recordId) {
+    const o = await kpiOpen(); if (!o.ok) return o;
+    if (!(await kpiLoad(o.w, recordId))) return { ok: false, error: 'Không mở được bảng KPI ' + recordId };
+    const btn = o.w.document.getElementById('exportPdfBtn'); if (!btn) return { ok: false, error: 'Không thấy nút Xuất file PDF' };
+    realClick(btn);
+    for (let i = 0; i < 100; i++) { await sleep(300); if (o.w.document.getElementById('saveKpiBtn').style.display !== 'none') break; }
+    return { ok: true };
+  }
+  window.__HDA__ = { v: 9, kpiApply, kpiRead, kpiPdf, clickIn, readSel, autoConfirm, clickAll, moduleVar, waitFor, ordersEnsureStaff, probe, unlock, frameUnlock, openModule, read, click, fill, ordersData, ordersFilterStaff, ordersShowOnly };
 })();

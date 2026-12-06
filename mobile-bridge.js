@@ -79,7 +79,7 @@
     for (let attempt = 1; ; attempt++) {
       try {
         guardFrame(w);
-        if (!w.__HDA__ || w.__HDA__.v !== 8) w.eval(await pagectlSrc());
+        if (!w.__HDA__ || w.__HDA__.v !== 9) w.eval(await pagectlSrc());
         const r = await w.__HDA__[fn].apply(null, args || []);
         const h = holder(); if (h) { h.scrollTop = 0; h.scrollLeft = 0; }
         settleApp(w);
