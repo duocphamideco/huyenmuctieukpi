@@ -3,7 +3,7 @@
  * Chỉ làm những gì người dùng làm bằng tay: đăng nhập, mở module, bấm, nhập, lọc, đọc.
  * Không ghi/xóa dữ liệu Firebase. */
 (function () {
-  if (window.__HDA__ && window.__HDA__.v === 9) return;
+  if (window.__HDA__ && window.__HDA__.v === 10) return;
 
   const norm = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -471,6 +471,7 @@
     const o = await kpiOpen(); if (!o.ok) return o; const w = o.w;
     if (!spec.recordId) return { ok: false, error: 'Thiếu mã bảng KPI' };
     if (!(await kpiLoad(w, spec.recordId))) return { ok: false, error: 'Không mở được bảng KPI ' + spec.recordId };
+    if (spec.period) { const d = String((w.document.getElementById('creationDate') || {}).value || ''); if (d && d.slice(0, 7) !== spec.period) return { ok: false, error: 'Bảng đang mở thuộc kỳ ' + d.slice(5, 7) + '/' + d.slice(0, 4) + ', không phải kỳ chấm ' + spec.period.slice(5) + '/' + spec.period.slice(0, 4) + ' — Huyền dừng, không chấm.' }; }
     const before = kpiState(w), missing = [], changed = [];
     const fire = (el, ...evs) => evs.forEach(e => el.dispatchEvent(new w.Event(e, { bubbles: true })));
     const addNote = (old, add) => { old = String(old || '').trim(); add = String(add || '').trim(); if (!add || old.indexOf(add) >= 0) return old; return (old ? old + ' | ' : '') + add; };
@@ -526,5 +527,5 @@
     for (let i = 0; i < 100; i++) { await sleep(300); if (o.w.document.getElementById('saveKpiBtn').style.display !== 'none') break; }
     return { ok: true };
   }
-  window.__HDA__ = { v: 9, kpiApply, kpiRead, kpiPdf, clickIn, readSel, autoConfirm, clickAll, moduleVar, waitFor, ordersEnsureStaff, probe, unlock, frameUnlock, openModule, read, click, fill, ordersData, ordersFilterStaff, ordersShowOnly };
+  window.__HDA__ = { v: 10, kpiApply, kpiRead, kpiPdf, clickIn, readSel, autoConfirm, clickAll, moduleVar, waitFor, ordersEnsureStaff, probe, unlock, frameUnlock, openModule, read, click, fill, ordersData, ordersFilterStaff, ordersShowOnly };
 })();

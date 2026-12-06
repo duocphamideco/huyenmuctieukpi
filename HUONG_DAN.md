@@ -79,6 +79,13 @@ Biểu tượng logo IDECO xuất hiện trên màn hình chính, mở ra toàn 
 - Trên điện thoại, Huyền **tự chuyển sang Zalo đúng khung chat của KH** và đã chép sẵn tin; anh/chị chỉ cần **Dán → Gửi** (Android/iPhone không cho ứng dụng tự bấm Gửi trong Zalo). Muốn gửi tự động 100% thì dùng máy tính có IDECO SUITE.
 - Tên không phải NV kinh doanh (mặc định *Hoàng Trung Thuần*) bị ẩn khỏi danh sách chọn nhân viên. Sửa ở 📨 Nhắc → Mẫu tin · Lịch (mật khẩu Cài đặt) → ô "Ẩn khỏi danh sách nhân viên".
 
+## 3m. Bản 1.0.17 — Chấm KPI đúng kỳ
+- 📅 Ô **Kỳ chấm KPI** (tab ⭐ KPI): mặc định là **kỳ hiện tại** (đang tháng 12 thì chỉ mở bảng KPI kỳ 12 — tính theo tháng của "Ngày lập" như trang KPI). Ô "Bảng KPI của kỳ" chỉ liệt kê bảng thuộc kỳ đang chọn.
+- Nhân viên chưa có bảng của kỳ → Huyền báo và **không chấm sang kỳ khác**; cần lập bảng (ngày lập trong tháng đó) ở trang KPI trước.
+- Muốn chấm kỳ trước: đổi ô Kỳ chấm → hiện cảnh báo vàng, và Huyền **hỏi lại trước khi lưu**.
+- Chat: không ghi kỳ thì luôn chấm kỳ hiện tại; muốn kỳ khác ghi "kỳ 11" (vd: "Vy kỳ 11 trễ deadline").
+- Lớp chặn trên trang KPI: nếu bảng mở ra không đúng kỳ, Huyền dừng, không bấm Lưu.
+
 ## 3l. Bản 1.0.16 — ⭐ Huyền chấm KPI
 - **⭐ Tab KPI — Huyền chấm KPI thông minh** (Bảng 5 khen thưởng · Bảng 6 vi phạm của menu KPI tổ chức):
   1. Chọn **nhân viên** trong danh sách thả xuống. Danh sách chính là danh mục khai ở BẢNG ĐÁNH GIÁ của KPI tổ chức. Huyền tự chọn bảng KPI mới nhất của người đó; đổi kỳ được ở ô "Bảng KPI".
