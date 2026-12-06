@@ -8,7 +8,7 @@
   const $ = s => document.querySelector(s);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const MOBILE = !(window.chrome && chrome.scripting);
-  const LS = { auto: 'hda_kps_auto_v1', ai: 'hda_kps_ai_v1', emp: 'hda_kps_emp_v1', log: 'hda_kps_log_v1' };
+  const LS = { docs: 'hda_kps_docs_v1', rvAuto: 'hda_kps_rv_auto_v1', auto: 'hda_kps_auto_v1', ai: 'hda_kps_ai_v1', emp: 'hda_kps_emp_v1', log: 'hda_kps_log_v1' };
   const st = { emps: [], cat: null, emp: null, boards: [], rec: null, state: null, plan: null, busy: false, text: '' };
   const getLS = async k => (await chrome.storage.local.get(k))[k];
   const setLS = (k, v) => chrome.storage.local.set({ [k]: v });
@@ -25,16 +25,25 @@
 #view-kpis select{padding:8px;border-radius:10px;font-size:14px}
 #view-kpis .kps-row select{flex:1;min-width:0}
 #kpsText{min-height:96px;font-size:14px;line-height:1.45;padding:10px;border-radius:12px}
-.kps-sum{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0}
+.kps-sum{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:8px 0}
 .kps-sum div{background:#fff7f5;border:1px solid #f3d6cf;border-radius:10px;padding:6px;text-align:center;font-size:11.5px;color:#64748b}
 .kps-sum b{display:block;font-size:18px;color:#1f2430}.kps-sum .t b{color:#dc2626}
 .kps-chips{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 2px}
+#kpsPickB,#kpsPickP,#kpsPickS{flex:1 1 100%;min-width:0}
+.kps-rv textarea{min-height:78px}.kps-docs{border:1px dashed #a5b4fc;border-radius:12px;padding:7px 9px;margin:6px 0;background:#f8faff}
+.kps-doc{display:flex;align-items:center;gap:6px;font-size:12.5px;padding:3px 0;border-bottom:1px solid #eef2ff}.kps-doc img{width:34px;height:34px;object-fit:cover;border-radius:6px}
+.kps-doc span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kps-doc .x{padding:0 6px}.kps-rv select{width:100%;margin-bottom:6px}
+.kps-rvbox{border:1px solid #c7d2fe;background:#eef2ff;border-radius:12px;padding:9px 11px;margin:8px 0;font-size:13px}
+.kps-rvbox ul{margin:4px 0 0 16px;padding:0}.kps-rvt{width:100%;border-collapse:collapse;font-size:12px;margin:6px 0}
+.kps-rvt td,.kps-rvt th{border:1px solid #e2e8f0;padding:4px 5px;vertical-align:top}.kps-rvt th{background:#f1f5f9}
+.kps-up2{color:#047857;font-weight:800}.kps-dn2{color:#b91c1c;font-weight:800}
+#view-kpis details.kps-tx{border:1px solid #e2e8f0;border-radius:10px;padding:6px 9px;margin:6px 0;font-size:12.5px;white-space:pre-wrap}
 .kps-chip{font-size:11.5px;border-radius:8px;padding:2px 7px;background:#f1f5f9;border:1px solid #cbd5e1}
-.kps-chip.b{background:#fffbeb;border-color:#fcd34d;color:#92400e}.kps-chip.p{background:#fef2f2;border-color:#fca5a5;color:#991b1b}
+.kps-chip.b{background:#fffbeb;border-color:#fcd34d;color:#92400e}.kps-chip.p{background:#fef2f2;border-color:#fca5a5;color:#991b1b}.kps-chip.s{background:#ecfdf5;border-color:#6ee7b7;color:#065f46}
 .kps-act{border:1px solid #e2e8f0;border-radius:12px;padding:8px 10px;margin:6px 0;background:#fff;display:flex;gap:8px;align-items:flex-start}
-.kps-act.b{border-left:5px solid #d97706}.kps-act.p{border-left:5px solid #dc2626}
+.kps-act.b{border-left:5px solid #d97706}.kps-act.p{border-left:5px solid #dc2626}.kps-act.s{border-left:5px solid #059669}
 .kps-act .m{flex:1;min-width:0;font-size:13px;line-height:1.4}.kps-act .m b{font-size:13.5px}
-.kps-act .d{font-weight:800;white-space:nowrap;font-size:14px}.kps-act.b .d{color:#b45309}.kps-act.p .d{color:#b91c1c}
+.kps-act .d{font-weight:800;white-space:nowrap;font-size:14px}.kps-act.b .d{color:#b45309}.kps-act.p .d{color:#b91c1c}.kps-act.s .d{color:#047857}
 .kps-act input[type=text]{width:100%;box-sizing:border-box;margin-top:4px;font-size:12.5px;padding:5px 7px;border-radius:8px;border:1px solid #cbd5e1}
 .kps-act .n{display:flex;align-items:center;gap:4px;margin-top:4px;font-size:12.5px}
 .kps-act .n button{padding:0 9px;border-radius:7px}
@@ -51,7 +60,7 @@
   view.innerHTML = `
   <div class="card">
     <h3>⭐ Huyền chấm KPI thông minh</h3>
-    <p class="muted">Chọn nhân viên → gõ góp ý (khen hoặc lỗi) → Huyền chọn đúng hạng mục <b>Bảng 5 – Khen thưởng</b> / <b>Bảng 6 – Vi phạm</b>, tự mở đúng bảng KPI của nhân viên, tích / cộng thêm 1 lần lỗi, ghi chú rồi bấm <b>Lưu lại</b>.</p>
+    <p class="muted">Chọn nhân viên → gõ góp ý (khen hoặc lỗi) → Huyền chọn đúng hạng mục <b>Bảng 5 – Khen thưởng</b> / <b>Bảng 6 – Vi phạm</b> / <b>Bảng 7 – Thưởng doanh số &amp; khách hàng</b>, tự mở đúng bảng KPI của nhân viên, tích / cộng thêm 1 lần lỗi, ghi chú rồi bấm <b>Lưu lại</b>.</p>
     <label class="lbl">Nhân viên <span class="muted">(danh mục khai ở menu KPI tổ chức)</span>
       <div class="kps-row"><select id="kpsEmp"><option value="">⏳ Đang tải danh sách nhân viên…</option></select><button id="kpsReload" class="ghost" title="Tải lại">🔄</button></div></label>
     <label class="lbl">Kỳ chấm KPI <span class="muted">(mặc định kỳ hiện tại — chỉ mở bảng KPI của đúng kỳ này)</span><select id="kpsPeriod"></select></label>
@@ -64,14 +73,36 @@
     <div class="kps-row">
       <select id="kpsPickB"><option value="">🏆 Bảng 5 – chọn hạng mục khen thưởng…</option></select>
       <select id="kpsPickP"><option value="">⚠️ Bảng 6 – chọn hạng mục vi phạm…</option></select>
+      <select id="kpsPickS"><option value="">💰 Bảng 7 – chọn thưởng doanh số &amp; khách hàng…</option></select>
     </div>
-    <textarea id="kpsText" placeholder="Ví dụ: Sai sót số liệu báo cáo doanh số ngày 3/12. Không khai báo khách hàng 2 lần trong tuần. Khen: phát hiện sai sót hóa đơn của đồng nghiệp, hạn chế rủi ro."></textarea>
+    <textarea id="kpsText" placeholder="Ví dụ: Sai sót số liệu báo cáo doanh số ngày 3/12. Không khai báo khách hàng 2 lần trong tuần. Khen: phát hiện sai sót hóa đơn của đồng nghiệp. Cuối kỳ: doanh thu thuần tăng 15% so mục tiêu, phát triển 8 nhà thuốc UVS."></textarea>
     <div class="kps-row" style="justify-content:space-between">
       <label class="chk"><input type="checkbox" id="kpsAuto"> Tự lưu ngay (không chờ xác nhận)</label>
       <label class="chk"><input type="checkbox" id="kpsAI"> Dùng AI hiểu góp ý</label>
     </div>
     <div class="row wrap end"><button id="kpsClear" class="ghost">Xóa</button><button id="kpsGo" class="primary">🤖 Huyền chấm điểm</button></div>
     <p class="muted" id="kpsMsg"></p>
+  </div>
+  <div class="card kps-rv">
+    <h3>🧠 Huyền – Trợ lý Giám đốc · đánh giá toàn bảng</h3>
+    <p class="muted">Huyền đọc cả 7 bảng KPI của nhân viên đang chọn (đúng kỳ chấm) → phân tích, chấm điểm từng chỉ tiêu Bảng 1–4, đề xuất Bảng 5–7, viết nhận xét – điểm mạnh – cần cải thiện – đề xuất kỳ tới → tự bấm <b>Lưu lại</b>. Cần khóa AI.</p>
+    <select id="kpsRvPreset"></select>
+    <textarea id="kpsRvText" placeholder="Yêu cầu của Ban Giám đốc cho Huyền (chọn câu lệnh mẫu ở trên hoặc tự gõ)…"></textarea>
+    <div class="kps-docs">
+      <div class="kps-row" style="justify-content:space-between"><b style="font-size:13px">📎 Tài liệu định hướng mục tiêu công ty</b><button id="kpsRvAdd" class="ghost">+ Thêm ảnh / Word / PDF</button></div>
+      <input type="file" id="kpsRvFile" multiple accept="image/*,.pdf,.docx,.txt,.md,.csv" hidden>
+      <div id="kpsRvDocs"></div>
+    </div>
+    <div class="kps-row">
+      <label class="chk"><input type="checkbox" id="kpsRvRows" checked> Chấm Bảng 1–4</label>
+      <label class="chk"><input type="checkbox" id="kpsRvExtra" checked> Đề xuất Bảng 5–7</label>
+      <label class="chk"><input type="checkbox" id="kpsRvTexts" checked> Viết nhận xét</label>
+    </div>
+    <div class="kps-row" style="justify-content:space-between">
+      <label class="chk"><input type="checkbox" id="kpsRvAuto" checked> Tự lưu ngay</label>
+      <button id="kpsRvGo" class="primary">🧠 Huyền đánh giá toàn bảng</button>
+    </div>
+    <div id="kpsRvOut"></div>
   </div>
   <div class="card" id="kpsPlanCard" hidden>
     <h3>📝 Huyền đề xuất chấm</h3>
@@ -81,7 +112,7 @@
   </div>
   <div class="card">
     <h3>📤 Xuất bảng KPI</h3>
-    <p class="muted">Xuất bảng KPI đang chọn (Bảng 1–6, tổng điểm, nhận xét).</p>
+    <p class="muted">Xuất bảng KPI đang chọn (Bảng 1–7, tổng điểm, nhận xét).</p>
     <div class="row wrap"><button id="kpsPdf" class="ghost">📄 Xuất PDF</button><button id="kpsXlsx" class="ghost">📊 Xuất Excel</button><button id="kpsPdfApp" class="ghost">📄 PDF mẫu ứng dụng</button><button id="kpsOpen" class="ghost">🌐 Mở trang KPI</button></div>
     <p class="muted" id="kpsExpMsg"></p>
   </div>
@@ -129,6 +160,7 @@
       const saved = await getLS(LS.emp);
       $('#kpsEmp').innerHTML = '<option value="">— Chọn nhân viên —</option>' + st.emps.map(e => '<option value="' + esc(e.id) + '">' + esc(e.who) + (e.dept ? ' · ' + esc(e.dept) : '') + (e.role ? ' · ' + esc(e.role) : '') + '</option>').join('');
       $('#kpsPickB').innerHTML = '<option value="">🏆 Bảng 5 – chọn hạng mục khen thưởng…</option>' + st.cat.bonus.map(b => '<option value="' + esc(b.key) + '">+' + K.fmt(b.rate) + ' · ' + esc(b.label) + '</option>').join('');
+      $('#kpsPickS').innerHTML = '<option value="">💰 Bảng 7 – chọn thưởng doanh số & khách hàng…</option>' + (st.cat.sales || []).map(b => '<option value="' + esc(b.key) + '">+' + K.fmt(b.rate) + ' · ' + esc(b.label) + '</option>').join('');
       $('#kpsPickP').innerHTML = '<option value="">⚠️ Bảng 6 – chọn hạng mục vi phạm…</option>' + st.cat.penalty.map(b => '<option value="' + esc(b.key) + '">−' + K.fmt(b.rate) + ' · ' + esc(b.label) + '</option>').join('');
       paintPeriods();
       if (saved && st.emps.some(e => e.id === saved) && !st.emp) { $('#kpsEmp').value = saved; await pickEmp(saved); }
@@ -184,10 +216,11 @@
   function paintCur() {
     if (!st.state) { $('#kpsCur').innerHTML = ''; return; }
     const s = st.state.scores, f = v => v == null || v === '' ? '—' : K.fmt(v);
-    const bon = st.state.bonus.filter(b => b.checked), pen = st.state.penalty.filter(p => p.count > 0);
-    $('#kpsCur').innerHTML = `<div class="kps-sum"><div>4 bảng KPI<b>${f(s.base)}</b></div><div>Thưởng<b>+${f(s.bonus)}</b></div><div>Trừ<b>−${f(s.penalty)}</b></div><div class="t">Tổng<b>${f(s.total)}</b></div></div>
+    const bon = st.state.bonus.filter(b => b.checked), pen = st.state.penalty.filter(p => p.count > 0), sal = (st.state.sales || []).filter(p => p.count > 0);
+    $('#kpsCur').innerHTML = `<div class="kps-sum"><div>4 bảng KPI<b>${f(s.base)}</b></div><div>Thưởng<b>+${f(s.bonus)}</b></div><div>Trừ<b>−${f(s.penalty)}</b></div><div>Bảng 7<b>+${f(s.sales)}</b></div><div class="t">Tổng<b>${f(s.total)}</b></div></div>
       <div class="kps-chips">${bon.map(b => '<span class="kps-chip b">✓ ' + esc(b.label) + '</span>').join('') || '<span class="muted" style="font-size:12px">Bảng 5: chưa có thưởng</span>'}</div>
-      <div class="kps-chips">${pen.map(p => '<span class="kps-chip p">' + p.count + '× ' + esc(p.label) + '</span>').join('') || '<span class="muted" style="font-size:12px">Bảng 6: chưa có vi phạm</span>'}</div>`;
+      <div class="kps-chips">${pen.map(p => '<span class="kps-chip p">' + p.count + '× ' + esc(p.label) + '</span>').join('') || '<span class="muted" style="font-size:12px">Bảng 6: chưa có vi phạm</span>'}</div>
+      <div class="kps-chips">${sal.map(p => '<span class="kps-chip s">' + (p.count > 1 ? p.count + '× ' : '✓ ') + esc(p.label) + '</span>').join('') || '<span class="muted" style="font-size:12px">Bảng 7: chưa ghi nhận doanh số / khách hàng</span>'}</div>`;
   }
   $('#kpsEmp').addEventListener('change', e => pickEmp(e.target.value));
   $('#kpsBoard').addEventListener('change', e => pickBoard(e.target.value, true));
@@ -197,6 +230,7 @@
   $('#kpsAI').addEventListener('change', e => setLS(LS.ai, e.target.checked));
   const insertLine = line => { const ta = $('#kpsText'); ta.value = (ta.value.trim() ? ta.value.replace(/\s+$/, '') + '\n' : '') + line; ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); };
   $('#kpsPickB').addEventListener('change', e => { const it = st.cat.bonus.find(b => b.key === e.target.value); if (it) insertLine('Khen thưởng: ' + it.label + ' – '); e.target.value = ''; });
+  $('#kpsPickS').addEventListener('change', e => { const it = (st.cat.sales || []).find(b => b.key === e.target.value); if (it) insertLine('Bảng 7: ' + it.label + ' – '); e.target.value = ''; });
   $('#kpsPickP').addEventListener('change', e => { const it = st.cat.penalty.find(b => b.key === e.target.value); if (it) insertLine('Vi phạm: ' + it.label + ' – '); e.target.value = ''; });
   $('#kpsClear').onclick = () => { $('#kpsText').value = ''; $('#kpsPlanCard').hidden = true; msg(''); };
 
@@ -206,7 +240,7 @@
     const text = $('#kpsText').value.trim();
     if (!st.emp) { msg('⚠️ Chọn nhân viên trước.', 'kps-err'); $('#kpsEmp').focus(); return; }
     if (!st.rec) { msg('⚠️ ' + esc(st.emp.who) + ' chưa có bảng KPI kỳ ' + perLabel(st.period) + ' để chấm.', 'kps-err'); return; }
-    if (!text) { msg('Gõ góp ý hoặc chọn hạng mục ở Bảng 5 / Bảng 6.', 'kps-err'); return; }
+    if (!text) { msg('Gõ góp ý hoặc chọn hạng mục ở Bảng 5 / 6 / 7.', 'kps-err'); return; }
     st.busy = true; $('#kpsGo').disabled = true; msg('⏳ Huyền đang đọc góp ý…');
     try {
       const r = await K.analyze(text, st.cat, st.emp.who, $('#kpsAI').checked);
@@ -221,7 +255,7 @@
   function paintPlan(r) {
     $('#kpsPlanCard').hidden = false; $('#kpsResult').innerHTML = ''; $('#kpsPlanActs').hidden = false;
     if (!st.plan.length) {
-      $('#kpsPlan').innerHTML = '<p class="kps-err">Huyền chưa thấy góp ý khớp hạng mục nào của Bảng 5 / Bảng 6. Thử ghi rõ hơn, hoặc chọn hạng mục từ 2 danh sách thả xuống.</p>' +
+      $('#kpsPlan').innerHTML = '<p class="kps-err">Huyền chưa thấy góp ý khớp hạng mục nào của Bảng 5 / 6 / 7. Thử ghi rõ hơn, hoặc chọn hạng mục từ các danh sách thả xuống.</p>' +
         (r && r.unmatched && r.unmatched.length ? '<div class="kps-un">Chưa khớp: ' + r.unmatched.map(esc).join(' · ') + '</div>' : '');
       $('#kpsApply').disabled = true; return;
     }
@@ -229,29 +263,34 @@
     const s0 = st.state.scores;
     $('#kpsPlan').innerHTML = '<p class="muted">Nhân viên <b>' + esc(st.emp.who) + '</b> · Kỳ chấm <span class="kps-per">' + perLabel(st.rec._period) + '</span> · ' + esc(K.boardLabel(st.rec)) + '</p>' +
       st.plan.map((a, i) => {
-        const b = a.table === 'bonus';
-        return `<div class="kps-act ${b ? 'b' : 'p'}" data-i="${i}"><div class="m"><b>${b ? '🏆 Bảng 5' : '⚠️ Bảng 6'} · ${esc(a.label)}</b>
+        const b = a.table === 'bonus', sl = a.table === 'sales';
+        return `<div class="kps-act ${b ? 'b' : sl ? 's' : 'p'}" data-i="${i}"><div class="m"><b>${b ? '🏆 Bảng 5' : sl ? '💰 Bảng 7' : '⚠️ Bảng 6'} · ${esc(a.label)}</b>
           <div class="n">${b ? (a.already ? '<span class="muted">Đã đạt từ trước — chỉ thêm ghi chú (thưởng tính 1 lần/kỳ)</span>' : 'Chưa đạt → <b>✓ Đạt</b>') :
-            `Số lần: ${a.from} → <button class="ghost kps-dn">−</button><b class="kps-to">${a.to}</b><button class="ghost kps-up">+</button>`}</div>
+            sl && a.from === a.to ? '<span class="muted">Đã đủ số lần tối đa trong kỳ — chỉ thêm ghi chú</span>' :
+            `Số lần: ${a.from} → <button class="ghost kps-dn">−</button><b class="kps-to">${a.to}</b><button class="ghost kps-up">+</button>`}${sl && a.replaces ? '<div class="muted" style="font-size:11.5px">↔ Thay mức “' + esc(a.replaces) + '” (2 mức doanh thu chỉ chọn 1)</div>' : ''}</div>
           <input type="text" class="kps-note" value="${esc(a.note)}" title="Ghi chú / minh chứng">
           ${a.reason ? '<div class="muted" style="font-size:11.5px">💡 ' + esc(a.reason) + '</div>' : ''}</div>
-          <div class="d">${b ? (a.already ? '+0' : '+' + K.fmt(a.rate)) : '−' + K.fmt((a.to - a.from) * a.rate)}</div><button class="ghost kps-x" title="Bỏ dòng này">✕</button></div>`;
+          <div class="d">${b ? (a.already ? '+0' : '+' + K.fmt(a.rate)) : sl ? sDelta(a) : '−' + K.fmt((a.to - a.from) * a.rate)}</div><button class="ghost kps-x" title="Bỏ dòng này">✕</button></div>`;
       }).join('') +
       (r && r.unmatched && r.unmatched.length ? '<div class="kps-un">Ý chưa khớp hạng mục (Huyền không chấm): ' + r.unmatched.map(esc).join(' · ') + '</div>' : '') +
       '<div class="kps-tot" id="kpsTot"></div>';
     paintTot();
+    function sDelta(a) { const d = a.delta || 0; return (d >= 0 ? '+' : '−') + K.fmt(Math.abs(d)); }
     $('#kpsPlan').querySelectorAll('.kps-act').forEach(row => {
       const a = st.plan[+row.dataset.i];
       row.querySelector('.kps-note').addEventListener('input', e => { a.note = e.target.value; });
       row.querySelector('.kps-x').onclick = () => { st.plan.splice(+row.dataset.i, 1); paintPlan(r); };
       const up = row.querySelector('.kps-up'), dn = row.querySelector('.kps-dn');
-      if (up) up.onclick = () => { a.to = Math.min(20, a.to + 1); a.count = a.to - a.from; row.querySelector('.kps-to').textContent = a.to; row.querySelector('.d').textContent = '−' + K.fmt((a.to - a.from) * a.rate); paintTot(); };
-      if (dn) dn.onclick = () => { a.to = Math.max(a.from + 1, a.to - 1); a.count = a.to - a.from; row.querySelector('.kps-to').textContent = a.to; row.querySelector('.d').textContent = '−' + K.fmt((a.to - a.from) * a.rate); paintTot(); };
+      const sl = a.table === 'sales', mx = sl ? (((st.state.sales || []).find(x => x.key === a.key) || {}).max || 10) : 20;
+      const redraw = () => { if (sl) { const lost = a.replaces ? ((a.to - a.from) * a.rate - a.delta) : 0; a.delta = (a.to - a.from) * a.rate - lost; } a.count = a.to - a.from; row.querySelector('.kps-to').textContent = a.to; row.querySelector('.d').textContent = sl ? sDelta(a) : '−' + K.fmt((a.to - a.from) * a.rate); paintTot(); };
+      if (up) up.onclick = () => { const lost = sl && a.replaces ? ((a.to - a.from) * a.rate - a.delta) : 0; a.to = Math.min(mx, a.to + 1); if (sl) a.delta = (a.to - a.from) * a.rate - lost; redraw(); };
+      if (dn) dn.onclick = () => { const lost = sl && a.replaces ? ((a.to - a.from) * a.rate - a.delta) : 0; a.to = Math.max(a.from + 1, a.to - 1); if (sl) a.delta = (a.to - a.from) * a.rate - lost; redraw(); };
     });
     function paintTot() {
       const plus = st.plan.filter(a => a.table === 'bonus' && !a.already).reduce((x, a) => x + a.rate, 0);
       const minus = st.plan.filter(a => a.table === 'penalty').reduce((x, a) => x + (a.to - a.from) * a.rate, 0);
-      $('#kpsTot').innerHTML = 'Dự kiến: ' + (plus ? '<span style="color:#b45309">+' + K.fmt(plus) + '</span> ' : '') + (minus ? '<span style="color:#b91c1c">−' + K.fmt(minus) + '</span> ' : '') +
+      const sales = st.plan.filter(a => a.table === 'sales').reduce((x, a) => x + (a.delta || 0), 0);
+      $('#kpsTot').innerHTML = 'Dự kiến: ' + (plus ? '<span style="color:#b45309">+' + K.fmt(plus) + '</span> ' : '') + (minus ? '<span style="color:#b91c1c">−' + K.fmt(minus) + '</span> ' : '') + (sales ? '<span style="color:#047857">' + (sales > 0 ? '+' : '−') + K.fmt(Math.abs(sales)) + ' (Bảng 7)</span> ' : '') +
         '· tổng hiện tại <b>' + (s0.total != null ? K.fmt(s0.total) : '—') + '</b> điểm <span class="muted">(thưởng tối đa ' + K.fmt(st.cat.cap) + ' điểm/kỳ, tổng không dưới 0)</span>';
     }
   }
@@ -267,7 +306,10 @@
     $('#kpsResult').innerHTML = '<p>⏳ Huyền đang mở bảng KPI của <b>' + esc(st.emp.who) + '</b> và chấm điểm…</p>';
     const spec = { recordId: st.rec.id, period: st.rec._period, save: true,
       bonus: st.plan.filter(a => a.table === 'bonus').map(a => ({ key: a.key, label: a.label, mode: 'add', note: a.note })),
-      penalty: st.plan.filter(a => a.table === 'penalty').map(a => ({ key: a.key, label: a.label, mode: 'add', add: Math.max(1, a.to - a.from), note: a.note })) };
+      penalty: st.plan.filter(a => a.table === 'penalty').map(a => ({ key: a.key, label: a.label, mode: 'add', add: Math.max(1, a.to - a.from), note: a.note })),
+      sales: st.plan.filter(a => a.table === 'sales').map(a => a.to > a.from ? { key: a.key, label: a.label, mode: 'add', add: a.to - a.from, note: a.note } : { key: a.key, label: a.label, mode: 'set', count: a.to, note: a.note }) };
+    // Bảng 7 "set" (đã đủ tối đa) cần giữ ghi chú cũ + ghi chú mới
+    spec.sales.forEach(x => { if (x.mode === 'set') { const c = (st.state.sales || []).find(y => y.key === x.key) || {}; x.note = c.note && x.note && c.note.indexOf(x.note) < 0 ? c.note + ' | ' + x.note : (c.note || x.note); } });
     let r;
     try { r = await pg('kpiApply', [spec]); } catch (e) { r = { ok: false, error: String(e.message || e) }; }
     if (!r || !r.ok) {
@@ -278,11 +320,13 @@
       return;
     }
     const keys = new Set(spec.bonus.map(x => 'b:' + x.key).concat(spec.penalty.map(x => 'p:' + x.key)));
+    const sKeys = new Set(spec.sales.map(x => x.key)), sGroups = new Set((r.before.sales || []).filter(x => sKeys.has(x.key) && x.group).map(x => x.group));
     const undo = { recordId: st.rec.id, period: st.rec._period, save: true,
       bonus: (r.before.bonus || []).filter(b => keys.has('b:' + b.key)).map(b => ({ key: b.key, label: b.label, mode: 'set', checked: b.checked, note: b.note })),
-      penalty: (r.before.penalty || []).filter(p => keys.has('p:' + p.key)).map(p => ({ key: p.key, label: p.label, mode: 'set', count: p.count, note: p.note })) };
+      penalty: (r.before.penalty || []).filter(p => keys.has('p:' + p.key)).map(p => ({ key: p.key, label: p.label, mode: 'set', count: p.count, note: p.note })),
+      sales: (r.before.sales || []).filter(p => sKeys.has(p.key) || (p.group && sGroups.has(p.group))).map(p => ({ key: p.key, label: p.label, mode: 'set', count: p.count, note: p.note })) };
     const b0 = r.before.scores || {}, b1 = r.after.scores || {};
-    const lines = st.plan.map(a => a.table === 'bonus' ? '🏆 ' + a.label + (a.already ? ' (đã đạt, thêm ghi chú)' : ' → ✓ Đạt') : '⚠️ ' + a.label + ': ' + a.from + ' → ' + a.to + ' lần');
+    const lines = st.plan.map(a => a.table === 'bonus' ? '🏆 ' + a.label + (a.already ? ' (đã đạt, thêm ghi chú)' : ' → ✓ Đạt') : a.table === 'sales' ? '💰 Bảng 7 · ' + a.label + ': ' + a.from + ' → ' + a.to + ' lần' + (a.replaces ? ' (thay mức “' + a.replaces + '”)' : '') : '⚠️ ' + a.label + ': ' + a.from + ' → ' + a.to + ' lần');
     const entry = { at: Date.now(), emp: st.emp.who, empId: st.emp.id, recordId: st.rec.id, board: K.boardLabel(st.rec), text: st.text.slice(0, 300), lines, from: b0.total, to: b1.total, undo, synced: r.synced };
     const log = (await getLS(LS.log)) || []; log.unshift(entry); await setLS(LS.log, log.slice(0, 30));
     $('#kpsResult').innerHTML = '<p class="kps-ok">✅ Đã chấm & bấm Lưu lại trên bảng KPI kỳ ' + perLabel(st.rec._period) + ' của ' + esc(st.emp.who) + '.</p><ul>' + lines.map(l => '<li>' + esc(l) + '</li>').join('') + '</ul>' +
@@ -295,18 +339,168 @@
     await pickBoard(st.rec.id, true); paintLog();
   }
   $('#kpsApply').onclick = apply;
-  async function doUndo(entry) {
-    if (!confirm('Hoàn tác lần chấm này cho ' + entry.emp + '?\n' + entry.lines.join('\n'))) return;
-    const out = $('#kpsResult') || $('#kpsLog');
-    $('#kpsMsg').textContent = '⏳ Đang hoàn tác…';
+  async function doUndo(entry, msgEl) {
+    if (!confirm('Hoàn tác lần chấm này cho ' + entry.emp + '?\n' + entry.lines.slice(0, 14).join('\n'))) return;
+    const out = msgEl ? null : $('#kpsResult'), mEl = msgEl || $('#kpsMsg');
+    mEl.textContent = '⏳ Đang hoàn tác…';
     let r; try { r = await pg('kpiApply', [entry.undo]); } catch (e) { r = { ok: false, error: e.message }; }
-    if (!r || !r.ok) { $('#kpsMsg').innerHTML = '<span class="kps-err">⚠️ Chưa hoàn tác được: ' + esc((r && r.error) || '') + '</span>'; return; }
+    if (!r || !r.ok) { mEl.innerHTML = '<span class="kps-err">⚠️ Chưa hoàn tác được: ' + esc((r && r.error) || '') + '</span>'; return; }
     const log = (await getLS(LS.log)) || []; const x = log.find(l => l.at === entry.at); if (x) x.undone = Date.now(); await setLS(LS.log, log);
-    $('#kpsMsg').innerHTML = '<span class="kps-ok">↩ Đã hoàn tác & lưu lại. Tổng điểm: ' + K.fmt((r.after.scores || {}).total) + '</span>';
-    if (out && out.id === 'kpsResult') out.innerHTML = '';
+    mEl.innerHTML = '<span class="kps-ok">↩ Đã hoàn tác & lưu lại. Tổng điểm: ' + K.fmt((r.after.scores || {}).total) + '</span>';
+    if (out) out.innerHTML = '';
     if (st.rec && st.rec.id === entry.recordId) await pickBoard(st.rec.id, true);
     paintLog();
   }
+  /* ---------------- 🧠 Huyền – trợ lý Giám đốc: đánh giá toàn bảng ---------------- */
+  $('#kpsRvPreset').innerHTML = '<option value="">📌 Câu lệnh mẫu cho Ban Giám đốc…</option>' + K.REVIEW_PRESETS.map(p => '<option value="' + p.id + '">' + esc(p.label) + '</option>').join('');
+  $('#kpsRvPreset').addEventListener('change', e => {
+    const p = K.REVIEW_PRESETS.find(x => x.id === e.target.value); if (!p) return;
+    $('#kpsRvText').value = p.text; $('#kpsRvRows').checked = p.opts.rows; $('#kpsRvExtra').checked = p.opts.extra; $('#kpsRvTexts').checked = p.opts.texts;
+  });
+  getLS(LS.rvAuto).then(v => { if (v === false) $('#kpsRvAuto').checked = false; });
+  $('#kpsRvAuto').addEventListener('change', e => setLS(LS.rvAuto, e.target.checked));
+  const TX_NAME = { managerComment: 'Nhận xét của quản lý', strengths: 'Điểm mạnh', improvements: 'Cần cải thiện', recommendations: 'Đề xuất kỳ tới' };
+  function salesSetFix(spec, state) { (spec.sales || []).forEach(x => { if (x.mode === 'set') { const c = (state.sales || []).find(y => y.key === x.key) || {}; x.note = c.note && x.note && c.note.indexOf(x.note) < 0 ? c.note + ' | ' + x.note : (c.note || x.note); } }); }
+  function specFromPlan(plan) {
+    return { bonus: plan.filter(a => a.table === 'bonus').map(a => ({ key: a.key, label: a.label, mode: 'add', note: a.note })),
+      penalty: plan.filter(a => a.table === 'penalty').map(a => ({ key: a.key, label: a.label, mode: 'add', add: Math.max(1, a.to - a.from), note: a.note })),
+      sales: plan.filter(a => a.table === 'sales').map(a => a.to > a.from ? { key: a.key, label: a.label, mode: 'add', add: a.to - a.from, note: a.note } : { key: a.key, label: a.label, mode: 'set', count: a.to, note: a.note }) };
+  }
+  function undoFrom(r, spec) {
+    const bk = new Set((spec.bonus || []).map(x => x.key)), pk = new Set((spec.penalty || []).map(x => x.key)), sk = new Set((spec.sales || []).map(x => x.key));
+    const sg = new Set((r.before.sales || []).filter(x => sk.has(x.key) && x.group).map(x => x.group));
+    const rk = new Set((spec.rows || []).map(x => x.t + ':' + x.i));
+    const tx = {}; Object.keys(spec.texts || {}).forEach(k => { tx[k] = (r.before.texts || {})[k] || ''; });
+    return { recordId: spec.recordId, period: spec.period, save: true,
+      rows: (r.before.rows || []).filter(x => rk.has(x.t + ':' + x.i)).map(x => ({ t: x.t, i: x.i, eval: x.eval })), texts: tx,
+      bonus: (r.before.bonus || []).filter(b => bk.has(b.key)).map(b => ({ key: b.key, label: b.label, mode: 'set', checked: b.checked, note: b.note })),
+      penalty: (r.before.penalty || []).filter(p => pk.has(p.key)).map(p => ({ key: p.key, label: p.label, mode: 'set', count: p.count, note: p.note })),
+      sales: (r.before.sales || []).filter(p => sk.has(p.key) || (p.group && sg.has(p.group))).map(p => ({ key: p.key, label: p.label, mode: 'set', count: p.count, note: p.note })) };
+  }
+  /* ---- 📎 Tài liệu định hướng mục tiêu công ty (giữ trên máy) ---- */
+  const Q3 = '"'.repeat(3);
+  const DOC_EMPTY = '<p class="muted" style="font-size:12px">Chưa có. Thêm ảnh slide định hướng, file Word/PDF kế hoạch – mục tiêu năm/quý… Huyền sẽ đối chiếu KPI của nhân viên với định hướng này khi chấm và góp ý. Tài liệu được giữ lại trên máy cho các lần đánh giá sau.</p>';
+  const readAs = (f, how) => new Promise((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => bad(r.error || new Error('Không đọc được tệp')); r[how](f); });
+  async function shrinkImg(f) {
+    const url = await readAs(f, 'readAsDataURL');
+    try {
+      const img = await new Promise((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = url; });
+      const k = Math.min(1, 1800 / Math.max(img.width, img.height)); if (k >= 1 && f.size < 900000) return url;
+      const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.86);
+    } catch (e) { return url; }
+  }
+  function docxText(buf) {
+    const X = window.XLSX; if (!X || !X.CFB) throw new Error('thiếu bộ đọc Word');
+    const z = X.CFB.read(new Uint8Array(buf), { type: 'array' });
+    const e = X.CFB.find(z, '/word/document.xml') || X.CFB.find(z, 'word/document.xml'); if (!e) throw new Error('không phải tệp Word .docx');
+    const xml = typeof e.content === 'string' ? e.content : new TextDecoder('utf-8').decode(e.content);
+    return xml.replace(/<w:tab\/>/g, '\t').replace(/<\/w:p>/g, '\n').replace(/<w:br\/>/g, '\n').replace(/<[^>]+>/g, '')
+      .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/\n{3,}/g, '\n\n').trim();
+  }
+  async function loadDocs() { const v = await getLS(LS.docs); return Array.isArray(v) ? v : []; }
+  async function paintDocs() {
+    const docs = await loadDocs(), box = $('#kpsRvDocs');
+    if (!docs.length) { box.innerHTML = DOC_EMPTY; return; }
+    box.innerHTML = docs.map((d, i) => '<div class="kps-doc"><input type="checkbox" class="on" data-i="' + i + '"' + (d.off ? '' : ' checked') + ' title="Dùng khi đánh giá">' +
+      (d.kind === 'image' ? '<img src="' + d.data + '">' : '<b>' + (d.kind === 'pdf' ? '📕' : '📘') + '</b>') + '<span title="' + esc(d.name) + '">' + esc(d.name) + ' <span class="muted">· ' + (d.kind === 'text' ? Math.round(d.data.length / 100) / 10 + 'k ký tự' : Math.round(d.size / 1024) + ' KB') + '</span></span><button class="ghost x" data-i="' + i + '" title="Xóa">✕</button></div>').join('') +
+      '<p class="muted" style="font-size:11.5px">' + docs.filter(d => !d.off).length + '/' + docs.length + ' tài liệu đang dùng khi đánh giá (bỏ tích để tạm không dùng).</p>';
+    box.querySelectorAll('.on').forEach(c => c.onchange = async () => { const d = await loadDocs(); if (d[+c.dataset.i]) d[+c.dataset.i].off = !c.checked; await setLS(LS.docs, d); paintDocs(); });
+    box.querySelectorAll('.x').forEach(b => b.onclick = async () => { const d = await loadDocs(); if (!confirm('Xóa tài liệu "' + ((d[+b.dataset.i] || {}).name || '') + '"?')) return; d.splice(+b.dataset.i, 1); await setLS(LS.docs, d); paintDocs(); });
+  }
+  $('#kpsRvAdd').onclick = () => $('#kpsRvFile').click();
+  $('#kpsRvFile').addEventListener('change', async e => {
+    const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
+    const docs = await loadDocs(), errs = [];
+    for (const f of files) {
+      try {
+        if (f.size > 20 * 1024 * 1024) throw new Error('tệp quá 20 MB');
+        let d;
+        if (/^image\//.test(f.type)) { const data = await shrinkImg(f); d = { kind: 'image', data, size: Math.round(data.length * 0.75) }; }
+        else if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') { if (f.size > 12 * 1024 * 1024) throw new Error('PDF quá 12 MB — tách nhỏ hoặc chụp ảnh các trang chính'); const data = await readAs(f, 'readAsDataURL'); d = { kind: 'pdf', data, size: f.size }; }
+        else if (/\.docx$/i.test(f.name)) { const t = docxText(await readAs(f, 'readAsArrayBuffer')); d = { kind: 'text', data: t.slice(0, 30000), size: f.size }; }
+        else if (/\.doc$/i.test(f.name)) throw new Error('Word đời cũ .doc — lưu lại thành .docx rồi thêm');
+        else { const t = await readAs(f, 'readAsText'); d = { kind: 'text', data: String(t).slice(0, 30000), size: f.size }; }
+        docs.push(Object.assign({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: f.name, at: Date.now() }, d));
+      } catch (er) { errs.push(f.name + ': ' + (er.message || er)); }
+    }
+    try { await setLS(LS.docs, docs.slice(-12)); }
+    catch (er) { errs.push('Bộ nhớ máy không đủ để giữ tài liệu (' + (er.message || er) + ') — thử ảnh nhỏ hơn hoặc ít tệp hơn.'); }
+    await paintDocs();
+    $('#kpsRvOut').innerHTML = errs.length ? '<p class="kps-err">⚠️ ' + errs.map(esc).join('<br>') + '</p>' : '<p class="kps-ok">📎 Đã thêm ' + files.length + ' tài liệu định hướng.</p>';
+  });
+  paintDocs();
+  async function docsForAI() {
+    const docs = (await loadDocs()).filter(d => !d.off);
+    const out = { images: [], pdfs: [], notes: [], names: docs.map(d => d.name) };
+    docs.forEach(d => {
+      if (d.kind === 'image') { out.images.push(d.data); out.notes.push('- Ảnh "' + d.name + '" (gửi kèm — đọc trực tiếp).'); }
+      else if (d.kind === 'pdf') { out.pdfs.push({ filename: d.name, dataUrl: d.data }); out.notes.push('- PDF "' + d.name + '" (gửi kèm — đọc trực tiếp).'); }
+      else out.notes.push('- Tài liệu "' + d.name + '":\n' + Q3 + '\n' + d.data.slice(0, 14000) + '\n' + Q3);
+    });
+    out.images = out.images.slice(0, 8);
+    return out;
+  }
+  async function review(instruction) {
+    const out = $('#kpsRvOut');
+    if (!st.emp) { out.innerHTML = '<p class="kps-err">Chọn nhân viên trước.</p>'; $('#kpsEmp').focus(); return; }
+    if (!st.rec) { out.innerHTML = '<p class="kps-err">⚠️ ' + esc(st.emp.who) + ' chưa có bảng KPI kỳ ' + perLabel(st.period) + ' — Huyền không đánh giá kỳ khác.</p>'; return; }
+    if (st.rec._period !== st.period) { out.innerHTML = '<p class="kps-err">⚠️ Bảng KPI đang chọn không thuộc kỳ ' + perLabel(st.period) + '.</p>'; return; }
+    const auto = $('#kpsRvAuto').checked;
+    if (st.period !== curPeriod() && !confirm('Huyền đánh giá & lưu KPI kỳ ' + perLabel(st.period) + ' của ' + st.emp.who + '?\n(Kỳ hiện tại là ' + perLabel(curPeriod()) + ')')) return;
+    const text = (instruction || $('#kpsRvText').value || '').trim() || K.REVIEW_PRESETS[0].text;
+    const opts = { rows: $('#kpsRvRows').checked, extra: $('#kpsRvExtra').checked, texts: $('#kpsRvTexts').checked };
+    if (!opts.rows && !opts.extra && !opts.texts) { out.innerHTML = '<p class="kps-err">Chọn ít nhất 1 việc: chấm Bảng 1–4, đề xuất Bảng 5–7 hoặc viết nhận xét.</p>'; return; }
+    const emp = st.emp, rec = st.rec;
+    $('#kpsRvGo').disabled = true;
+    try {
+      out.innerHTML = '<p>⏳ Huyền đang mở bảng KPI kỳ ' + perLabel(rec._period) + ' của <b>' + esc(emp.who) + '</b> và đọc cả 7 bảng…</p>';
+      let full; try { full = await pg('kpiReadAll', [rec.id]); } catch (e) { full = { ok: false, error: e.message }; }
+      if (!full || !full.ok) { out.innerHTML = '<p class="kps-err">⚠️ Chưa đọc được bảng KPI: ' + esc((full && full.error) || '') + '</p>'; return; }
+      const pb = (st.boards || []).find(b => b._period === shiftPer(rec._period, -1));
+      const prev = pb && pb.scores ? { ky: perLabel(pb._period), tong: pb.scores.total, bang1_4: pb.scores.baseTotal, thuong: pb.scores.bonus && pb.scores.bonus.evaluation, tru: pb.scores.penalty && pb.scores.penalty.points, bang7: pb.scores.sales && pb.scores.sales.points } : null;
+      out.innerHTML = '<p>🧠 Huyền đang phân tích ' + (full.rows || []).length + ' chỉ tiêu Bảng 1–4 + Bảng 5–7' + (prev ? ', so với kỳ ' + prev.ky : '') + '…</p>';
+      const docs = await docsForAI();
+      if (docs.names.length) out.innerHTML += '<p class="muted">📎 Đối chiếu ' + docs.names.length + ' tài liệu định hướng: ' + docs.names.map(esc).join(', ') + '</p>';
+      let rv;
+      try { rv = await K.reviewAI(full, st.cat, emp.who, text, opts, prev, docs); }
+      catch (e) { const m = String(e.message || e); out.innerHTML = '<p class="kps-err">⚠️ AI chưa đánh giá được: ' + esc(m.slice(0, 160)) + '</p><p class="muted">Đánh giá toàn bảng cần AI — kiểm tra khóa AI trong ⚙ Cài đặt rồi thử lại.</p>'; return; }
+      const now = new Date(), dd = String(now.getDate()).padStart(2, '0') + '/' + String(now.getMonth() + 1).padStart(2, '0');
+      const plan = K.plan(rv.acts.map(a => Object.assign({}, a, { note: 'Huyền đánh giá – ' + (a.note || a.reason || a.label) })), { bonus: full.bonus, penalty: full.penalty, sales: full.sales }, dd).filter(a => !(a.table === 'bonus' && a.already) && !(a.table !== 'bonus' && a.to === a.from));
+      const rows = rv.rows.filter(r => Math.abs(r.to - r.from) >= 0.01);
+      const est = K.reviewEstimate(full, { rows }, plan, st.cat.cap);
+      const spec = Object.assign({ recordId: rec.id, period: rec._period, save: true, rows: rows.map(r => ({ t: r.t, i: r.i, eval: r.to })), texts: rv.texts || {} }, specFromPlan(plan));
+      salesSetFix(spec, full);
+      const tb = { table1: 'B1', table2: 'B2', table3: 'B3', table4: 'B4' };
+      const keep = rv.rows.filter(r => Math.abs(r.to - r.from) < 0.01);
+      const html = '<div class="kps-rvbox"><b>🧠 Huyền – trợ lý Giám đốc · ' + esc(emp.who) + ' · kỳ ' + perLabel(rec._period) + '</b><p style="margin:4px 0">' + esc(rv.summary) + '</p>' +
+        (rv.highlights.length ? '<b>Điểm nổi bật</b><ul>' + rv.highlights.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') +
+        (rv.alignment ? '<b>🎯 Bám sát định hướng công ty</b><p style="margin:2px 0">' + esc(rv.alignment) + '</p>' : '') +
+        (rv.risks.length ? '<b>Rủi ro / cần lưu ý</b><ul>' + rv.risks.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '') + '</div>' +
+        (rows.length ? '<table class="kps-rvt"><tr><th>Bảng</th><th>Chỉ tiêu</th><th>Điểm</th><th>Lý do</th></tr>' + rows.map(r => '<tr><td>' + tb[r.t] + '</td><td>' + esc(r.label.slice(0, 90)) + (r.target ? '<br><span class="muted">' + esc(r.target.slice(0, 60)) + '</span>' : '') + '</td><td style="white-space:nowrap">' + K.fmt(r.from) + ' → <span class="' + (r.to >= r.from ? 'kps-up2' : 'kps-dn2') + '">' + K.fmt(r.to) + '</span>/' + K.fmt(r.weight) + '</td><td>' + esc(r.reason) + '</td></tr>').join('') + '</table>' : (opts.rows ? '<p class="muted">Bảng 1–4: giữ nguyên điểm' + (keep.length ? ' (' + keep.length + ' chỉ tiêu đã đúng hoặc thiếu căn cứ)' : '') + '.</p>' : '')) +
+        (plan.length ? '<ul>' + plan.map(a => '<li>' + (a.table === 'bonus' ? '🏆 Bảng 5 · ' + esc(a.label) + ' → ✓ Đạt' : a.table === 'sales' ? '💰 Bảng 7 · ' + esc(a.label) + ': ' + a.from + ' → ' + a.to + ' lần' : '⚠️ Bảng 6 · ' + esc(a.label) + ': ' + a.from + ' → ' + a.to + ' lần') + (a.reason ? ' <span class="muted">— ' + esc(a.reason) + '</span>' : '') + '</li>').join('') + '</ul>' : '') +
+        (rv.texts ? Object.keys(rv.texts).map(k => '<details class="kps-tx"' + (k === 'managerComment' ? ' open' : '') + '><summary><b>' + TX_NAME[k] + '</b></summary>' + esc(rv.texts[k]) + '</details>').join('') : '') +
+        '<div class="kps-tot">Tổng điểm: ' + K.fmt(full.scores.total) + ' → dự kiến <b>' + K.fmt(est) + '</b> điểm</div>';
+      if (!spec.rows.length && !Object.keys(spec.texts).length && !plan.length) { out.innerHTML = html + '<p class="muted">Huyền không thấy cần thay đổi gì — chưa lưu.</p>'; return; }
+      const go = async () => {
+        $('#kpsRvRes').innerHTML = '<p>⏳ Huyền đang ghi điểm & bấm Lưu lại…</p>';
+        let r; try { r = await pg('kpiApply', [spec]); } catch (e) { r = { ok: false, error: String(e.message || e) }; }
+        if (!r || !r.ok) { $('#kpsRvRes').innerHTML = '<p class="kps-err">⚠️ Chưa lưu được: ' + esc((r && r.error) || 'không rõ lỗi') + '</p>' + (r && r.missing && r.missing.length ? '<div class="kps-un">Không thấy: ' + r.missing.map(esc).join(' · ') + '</div>' : '') + '<div class="row end"><button class="ghost" id="kpsRvRetry">↻ Thử lại</button></div>'; $('#kpsRvRetry').onclick = go; return; }
+        const lines = ['🧠 Huyền đánh giá toàn bảng'].concat(rows.map(x => tb[x.t] + ' · ' + x.label.slice(0, 60) + ': ' + K.fmt(x.from) + ' → ' + K.fmt(x.to)), plan.map(a => (a.table === 'bonus' ? '🏆 ' : a.table === 'sales' ? '💰 ' : '⚠️ ') + a.label + (a.table === 'bonus' ? ' → ✓ Đạt' : ': ' + a.from + ' → ' + a.to)), Object.keys(spec.texts).map(k => '✍️ ' + TX_NAME[k]));
+        const b0 = r.before.scores || {}, b1 = r.after.scores || {};
+        const entry = { at: Date.now(), emp: emp.who, empId: emp.id, recordId: rec.id, board: K.boardLabel(rec), text: ('[Đánh giá toàn bảng] ' + text).slice(0, 300), lines, from: b0.total, to: b1.total, undo: undoFrom(r, spec), synced: r.synced };
+        const log = (await getLS(LS.log)) || []; log.unshift(entry); await setLS(LS.log, log.slice(0, 30));
+        $('#kpsRvRes').innerHTML = '<p class="kps-ok">✅ Huyền đã chấm & bấm Lưu lại bảng KPI kỳ ' + perLabel(rec._period) + ' của ' + esc(emp.who) + '. Tổng điểm: ' + K.fmt(b0.total) + ' → <b>' + K.fmt(b1.total) + '</b>' + (r.synced ? ' · đã đồng bộ sang BẢNG ĐÁNH GIÁ' : '') + '</p>' +
+          '<div class="row wrap end"><button class="ghost" id="kpsRvUndo">↩ Hoàn tác</button><button class="ghost" id="kpsRvSee">🌐 Xem trang KPI</button></div><p class="muted" id="kpsRvMsg"></p>';
+        $('#kpsRvUndo').onclick = () => doUndo(entry, $('#kpsRvMsg')); $('#kpsRvSee').onclick = openSite;
+        if (st.rec && st.rec.id === rec.id) await pickBoard(rec.id, true); paintLog();
+      };
+      out.innerHTML = html + '<div id="kpsRvRes">' + (auto ? '' : '<div class="row wrap end"><button class="ghost" id="kpsRvNo">Bỏ</button><button class="primary" id="kpsRvYes">✅ Áp dụng & Lưu</button></div>') + '</div>';
+      if (auto) await go(); else { $('#kpsRvYes').onclick = go; $('#kpsRvNo').onclick = () => { out.innerHTML = ''; }; }
+    } finally { $('#kpsRvGo').disabled = false; }
+  }
+  $('#kpsRvGo').onclick = () => review();
   async function paintLog() {
     const log = (await getLS(LS.log)) || [];
     $('#kpsLog').innerHTML = log.length ? log.slice(0, 12).map((l, i) => '<div class="kps-log">' + (l.undone ? '<span class="muted">↩ đã hoàn tác</span>' : '<button class="ghost u" data-i="' + i + '">↩</button>') +
@@ -360,20 +554,29 @@
     return y + '-' + pad2(mo);
   }
   const RX_EXPORT = /(xuat|tai|in|gui)\s+(file\s+)?(pdf|excel|xlsx)/;
-  const RX_SCORE = /(cham diem|cham kpi|danh gia kpi|tru diem|cong diem|khen thuong|vi pham|sai sot|bi loi|mac loi|tre deadline|tre han|khong khai bao|khong tuan thu|khong thuc hien|bang 5|bang 6)/;
+  const RX_SCORE = /(cham diem|cham kpi|danh gia kpi|tru diem|cong diem|khen thuong|vi pham|sai sot|bi loi|mac loi|tre deadline|tre han|khong khai bao|khong tuan thu|khong thuc hien|bang 5|bang 6|bang 7|doanh (thu|so)[a-z ]{0,25}(tang|vuot)|(tang|vuot)[a-z ]{0,20}doanh (thu|so)|phat trien \d+ (nha thuoc|khach)|gioi thieu (thanh cong )?(\d+ )?san pham moi|de xuat (\d+ )?giai phap)/;
+  const RX_REVIEW = /(danh gia toan (bo|bang|dien)|danh gia tong (the|quat)|toan bo (bang )?kpi|ca bang kpi|cham (ca|toan) (bang|bo)|tro ly giam doc|thay quan ly|phan tich kpi|nhan xet kpi|viet nhan xet|xem xet (danh gia )?kpi)/;
   const prevIntercept = HDA.interceptQuestion;
   HDA.interceptQuestion = function (q) {
     if (prevIntercept && prevIntercept(q)) return true;
     const n = K.norm(q);
     const isExport = RX_EXPORT.test(n) && /\bkpi\b/.test(n);
+    const isReview = RX_REVIEW.test(n) && (/\bkpi\b/.test(n) || (st.emps.length && findEmp(q)));
     const isScore = RX_SCORE.test(n) && (/\bkpi\b/.test(n) || /\b(nhan vien|nv)\b/.test(n) || (st.emps.length && findEmp(q)));
-    if (!isExport && !isScore) return false;
+    if (!isExport && !isScore && !isReview) return false;
     (async () => {
       showTab(); await init();
       const e = findEmp(q), per = periodIn(q);
       if (per !== st.period) st.period = per;
       if (e && (!st.emp || st.emp.id !== e.id)) { $('#kpsEmp').value = e.id; await pickEmp(e.id); }
       else if (st.emp) await pickPeriod(per);
+      if (isReview && !isExport) {
+        if (!st.emp) { $('#kpsRvOut').innerHTML = '<p class="kps-err">Huyền chưa nhận ra nhân viên nào — chọn nhân viên rồi bấm 🧠 Huyền đánh giá toàn bảng.</p>'; return; }
+        const p = /(chi|chỉ) (viet|viết) nhan xet|giu nguyen diem/.test(n) ? K.REVIEW_PRESETS.find(x => x.id === 'comment') : null;
+        if (p) { $('#kpsRvRows').checked = false; $('#kpsRvExtra').checked = false; $('#kpsRvTexts').checked = true; } else { $('#kpsRvRows').checked = true; $('#kpsRvExtra').checked = true; $('#kpsRvTexts').checked = true; }
+        $('#kpsRvText').value = q; $('#kpsRvOut').scrollIntoView({ block: 'nearest' });
+        await review(q); return;
+      }
       if (isExport) { const kind = /excel|xlsx/.test(n) ? 'xlsx' : 'pdf'; if (st.emp) await exportAs(kind); else $('#kpsExpMsg').textContent = 'Chọn nhân viên cần xuất KPI rồi bấm nút xuất.'; return; }
       $('#kpsText').value = q.replace(/\s*\b(kỳ|ky)(\s+(tháng|thang))?\s*\d{1,2}(\s*[\/\-.]\s*\d{4})?\b[,:]?/ig, ' ').replace(/\s{2,}/g, ' ').trim();
       if (st.emp) await analyze(true); else { msg('Huyền chưa nhận ra nhân viên nào trong câu hỏi — chọn nhân viên rồi bấm 🤖 Huyền chấm điểm.', 'kps-err'); $('#kpsEmp').focus(); }
@@ -382,5 +585,5 @@
   };
   // nạp sẵn danh mục NV để nhận ra tên NV khi hỏi trong Chat
   setTimeout(() => { init().catch(() => {}); }, 4000);
-  HDA.kpiScore = { open: () => { showTab(); return init(); }, analyze, exportAs };
+  HDA.kpiScore = { open: () => { showTab(); return init(); }, analyze, exportAs, review };
 })();

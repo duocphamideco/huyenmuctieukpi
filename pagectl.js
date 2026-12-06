@@ -3,7 +3,7 @@
  * Chỉ làm những gì người dùng làm bằng tay: đăng nhập, mở module, bấm, nhập, lọc, đọc.
  * Không ghi/xóa dữ liệu Firebase. */
 (function () {
-  if (window.__HDA__ && window.__HDA__.v === 10) return;
+  if (window.__HDA__ && window.__HDA__.v === 12) return;
 
   const norm = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -457,13 +457,37 @@
     const rows = [...w.document.querySelectorAll('#' + body + ' tr')];
     return rows.find(tr => tr.dataset.key === it.key) || (it.label ? rows.find(tr => norm(tr.dataset.label) === norm(it.label)) : null) || null;
   };
+  /** Bảng 1–4: từng dòng chỉ tiêu (trọng số = "Điểm KPI %", điểm đánh giá ≤ trọng số). */
+  const KPI_T = { table1: '#kpiTable1Body tr', table2: '#kpiTable2 tbody tr', table3: '#kpiTable3 tbody tr', table4: '#kpiTable4 tbody tr' };
+  function kpiRowEls(w, t) { return [...w.document.querySelectorAll(KPI_T[t] || '')]; }
+  function kpiEvalEl(tr, t) { return t === 'table1' ? tr.querySelector('.scoreEvaluation') : tr.querySelector('.' + t.replace('table', 'kpi') + '-evaluation'); }
+  function kpiRows4(w) {
+    const out = [], txt = el => el ? String(el.value != null && el.tagName !== 'TD' ? el.value : el.innerText || el.textContent || '').replace(/\s+/g, ' ').trim() : '';
+    Object.keys(KPI_T).forEach(t => kpiRowEls(w, t).forEach((tr, i) => {
+      const ev = kpiEvalEl(tr, t); if (!ev) return;
+      let r;
+      if (t === 'table1') r = { indicator: txt(tr.querySelector('.kpiIndicator')), target: '', achieved: txt(tr.querySelector('.achievedIndicator')), weight: parseFloat(tr.querySelector('.kpiScore').value) || 0, report: txt(tr.querySelector('.reportNotes')) };
+      else { const c = tr.cells; const n = t.replace('table', 'kpi');
+        r = { indicator: clip(txt(c[1]), 300), target: clip(txt(c[2]), 200), achieved: '', weight: parseFloat(String(txt(tr.querySelector('.' + n + '-score'))).replace(',', '.')) || 0, report: txt(tr.querySelector('.' + n + '-report')) }; }
+      out.push(Object.assign({ t, i, eval: parseFloat(ev.value) || 0 }, r));
+    }));
+    return out;
+  }
+  function kpiNotes(w) {
+    const q = id => { try { const e = w.document.querySelector('#' + id + ' .ql-editor'); return e ? clip(e.innerText.replace(/\s+/g, ' ').trim(), 800) : ''; } catch (e) { return ''; } };
+    return { kpi2: q('kpi2NoteEditor'), kpi3: q('kpi3NoteEditor'), kpi4: q('kpi4NoteEditor') };
+  }
   function kpiState(w) {
     const bonus = [...w.document.querySelectorAll('#bonusTableBody tr')].map(tr => ({ key: tr.dataset.key, label: tr.dataset.label, rate: Number(tr.dataset.rate) || 0, checked: tr.querySelector('.bon-check').checked, note: tr.querySelector('.bon-note').value }));
     const penalty = [...w.document.querySelectorAll('#penaltyTableBody tr')].map(tr => ({ key: tr.dataset.key, label: tr.dataset.label, rate: Number(tr.dataset.rate) || 0, count: parseInt(tr.querySelector('.pen-count').value, 10) || 0, note: tr.querySelector('.pen-note').value }));
+    const sales = [...w.document.querySelectorAll('#salesTableBody tr')].map(tr => ({ key: tr.dataset.key, label: tr.dataset.label, rate: Number(tr.dataset.rate) || 0, max: Number(tr.dataset.max) || 10, group: tr.dataset.group || '', count: parseInt(tr.querySelector('.sal-count').value, 10) || 0, note: tr.querySelector('.sal-note').value }));
     let sc = null; try { sc = JSON.parse(JSON.stringify(w.eval('calculateAllScores()'))); } catch (e) {}
+    const rows = kpiRows4(w);
+    const tx = id => (w.document.getElementById(id) || {}).value || '';
+    const texts = { managerComment: tx('managerComment'), strengths: tx('strengths'), improvements: tx('improvements'), recommendations: tx('recommendations') };
     const g = id => (w.document.getElementById(id) || {}).value || '';
-    return { recordId: (() => { try { return String(w.eval('currentKpiId') || ''); } catch (e) { return ''; } })(), name: g('creatorName'), dept: g('department'), date: g('creationDate'), bonus, penalty,
-      scores: sc ? { base: sc.baseTotal, bonus: sc.bonus && sc.bonus.evaluation, penalty: sc.penalty && sc.penalty.points, total: sc.total } : null };
+    return { recordId: (() => { try { return String(w.eval('currentKpiId') || ''); } catch (e) { return ''; } })(), name: g('creatorName'), dept: g('department'), date: g('creationDate'), bonus, penalty, sales, rows, texts, hasSales: !!w.document.getElementById('salesTableBody'),
+      scores: sc ? { t1: sc.table1 && sc.table1.evaluation, t2: sc.table2 && sc.table2.evaluation, t3: sc.table3 && sc.table3.evaluation, t4: sc.table4 && sc.table4.evaluation, base: sc.baseTotal, bonus: sc.bonus && sc.bonus.evaluation, penalty: sc.penalty && sc.penalty.points, sales: (sc.sales && sc.sales.points) || 0, total: sc.total } : null };
   }
   /** spec: { recordId, bonus:[{key,label,mode:'add'|'set',checked,note}], penalty:[{key,label,mode:'add'|'set',add,count,note}], save } */
   async function kpiApply(spec) {
@@ -494,6 +518,36 @@
       if (nt.value !== note) setValue(nt, note);
       changed.push({ table: 'penalty', key: tr.dataset.key, label: tr.dataset.label });
     });
+    // Bảng 7 — thưởng doanh số & khách hàng: cộng số lần (giới hạn tối đa từng mục); 2 mức doanh thu chỉ giữ 1
+    const salesSpec = (spec.sales || []).slice().sort((a, b) => (a.mode === 'set' && !(parseInt(a.count, 10) > 0) ? 0 : 1) - (b.mode === 'set' && !(parseInt(b.count, 10) > 0) ? 0 : 1));
+    if (salesSpec.length && !w.document.getElementById('salesTableBody')) salesSpec.forEach(it => missing.push('Bảng 7 (trang KPI chưa có Bảng 7 — cập nhật index.html mới): ' + (it.label || it.key)));
+    else salesSpec.forEach(it => {
+      const tr = kpiRowOf(w, 'salesTableBody', it); if (!tr) { missing.push('Bảng 7: ' + (it.label || it.key)); return; }
+      const inp = tr.querySelector('.sal-count'), nt = tr.querySelector('.sal-note');
+      const max = Number(tr.dataset.max) || Number(inp.max) || 10, cur = parseInt(inp.value, 10) || 0;
+      const want = Math.max(0, Math.min(max, it.mode === 'set' ? (parseInt(it.count, 10) || 0) : cur + Math.max(1, parseInt(it.add, 10) || 1)));
+      if (want !== cur) setValue(inp, String(want));
+      const note = it.mode === 'set' ? String(it.note || '') : addNote(nt.value, it.note);
+      if (nt.value !== note) setValue(nt, note);
+      changed.push({ table: 'sales', key: tr.dataset.key, label: tr.dataset.label, capped: it.mode !== 'set' && want === cur });
+    });
+    // Bảng 1–4: đặt điểm đánh giá từng dòng (giới hạn 0..trọng số)
+    (spec.rows || []).forEach(it => {
+      const tr = kpiRowEls(w, it.t)[it.i]; if (!tr) { missing.push((it.t || '') + ' dòng ' + ((it.i || 0) + 1)); return; }
+      const ev = kpiEvalEl(tr, it.t); if (!ev) return;
+      const row = kpiRows4(w).find(r => r.t === it.t && r.i === it.i) || {};
+      const cap = row.weight > 0 ? row.weight : 100, v = Math.round(Math.max(0, Math.min(cap, Number(it.eval) || 0)) * 100) / 100;
+      if ((parseFloat(ev.value) || 0) !== v) setValue(ev, String(v));
+      changed.push({ table: it.t, key: 'row' + it.i, label: row.indicator || '' });
+    });
+    // 4 ô nhận xét ở phần Xác nhận & phê duyệt
+    Object.keys(spec.texts || {}).forEach(k => {
+      if (!/^(managerComment|strengths|improvements|recommendations)$/.test(k)) return;
+      const el = w.document.getElementById(k); if (!el) { missing.push(k); return; }
+      const v = String(spec.texts[k] == null ? '' : spec.texts[k]);
+      if (el.value !== v) setValue(el, v);
+      changed.push({ table: 'text', key: k, label: k });
+    });
     try { w.eval('calculateAllScores()'); } catch (e) {}
     const after = kpiState(w);
     if (!changed.length) return { ok: false, error: 'Không tìm thấy hạng mục cần chấm trong bảng KPI', missing, before, after };
@@ -513,6 +567,13 @@
     return { ok: true, saved: true, synced: /đồng bộ sang BẢNG ĐÁNH GIÁ/.test(okMsg) && !/chưa tự đồng bộ/.test(okMsg), before, after: kpiState(w), missing };
   }
   /** Đọc bảng KPI đang lưu (mở trang nếu cần). */
+  /** Đọc đủ bảng KPI cho Huyền đánh giá toàn bảng (Bảng 1–7 + ghi chú + nhận xét). */
+  async function kpiReadAll(recordId) {
+    const o = await kpiOpen(); if (!o.ok) return o; const w = o.w;
+    if (!(await kpiLoad(w, recordId))) return { ok: false, error: 'Không mở được bảng KPI ' + recordId };
+    const st = kpiState(w), tt = id => clip(((w.document.getElementById(id) || {}).textContent || '').replace(/\s+/g, ' ').trim(), 80);
+    return Object.assign({ ok: true, notes: kpiNotes(w), titles: { table1: 'KPI NHIỆM VỤ CẤP QUẢN LÝ GIAO', table2: tt('table2Title'), table3: tt('table3Title'), table4: tt('table4Title') } }, st);
+  }
   async function kpiRead(recordId) {
     const o = await kpiOpen(); if (!o.ok) return o;
     if (recordId && !(await kpiLoad(o.w, recordId))) return { ok: false, error: 'Không mở được bảng KPI ' + recordId };
@@ -527,5 +588,5 @@
     for (let i = 0; i < 100; i++) { await sleep(300); if (o.w.document.getElementById('saveKpiBtn').style.display !== 'none') break; }
     return { ok: true };
   }
-  window.__HDA__ = { v: 10, kpiApply, kpiRead, kpiPdf, clickIn, readSel, autoConfirm, clickAll, moduleVar, waitFor, ordersEnsureStaff, probe, unlock, frameUnlock, openModule, read, click, fill, ordersData, ordersFilterStaff, ordersShowOnly };
+  window.__HDA__ = { v: 12, kpiApply, kpiReadAll, kpiRead, kpiPdf, clickIn, readSel, autoConfirm, clickAll, moduleVar, waitFor, ordersEnsureStaff, probe, unlock, frameUnlock, openModule, read, click, fill, ordersData, ordersFilterStaff, ordersShowOnly };
 })();

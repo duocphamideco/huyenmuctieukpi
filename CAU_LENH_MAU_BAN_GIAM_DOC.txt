@@ -1,0 +1,33 @@
+CÂU LỆNH MẪU CHO BAN GIÁM ĐỐC — HUYỀN TRỢ LÝ GIÁM ĐỐC ĐÁNH GIÁ KPI
+(Dùng ở tab ⭐ KPI → thẻ "🧠 Huyền – Trợ lý Giám đốc", hoặc gõ thẳng trong khung Chat. Thay tên nhân viên cho phù hợp. Không ghi kỳ = kỳ hiện tại; muốn kỳ khác ghi "kỳ 11".)
+
+A. GÕ TRONG KHUNG CHAT (Huyền tự chọn nhân viên, đọc cả 7 bảng, chấm & tự lưu)
+1. Huyền đánh giá toàn bộ KPI của Hoài kỳ này, chấm điểm từng chỉ tiêu và viết nhận xét.
+2. Huyền đánh giá toàn bảng KPI của Nhật Vy, chấm nghiêm theo bằng chứng: thiếu bằng chứng tối đa 50% trọng số.
+3. Huyền thay quản lý đánh giá KPI của Hoài, ưu tiên doanh số và khách hàng mới, đề xuất Bảng 7 nếu có số liệu.
+4. Huyền phân tích KPI của Nhật Vy so với kỳ trước, nêu tiến bộ – thụt lùi và 3 việc cụ thể cho kỳ tới.
+5. Huyền đánh giá toàn bộ KPI của Khánh Ly, nhân viên mới: chấm công bằng, nhận xét động viên, góp ý dễ làm.
+6. Huyền đánh giá toàn bảng KPI của Hoài, đối chiếu với tài liệu định hướng mục tiêu công ty đã gửi, chỉ ra chỉ tiêu nào lệch định hướng.
+7. Huyền chuẩn bị họp đánh giá cuối kỳ: đánh giá toàn bộ KPI của Nhật Vy, tóm tắt 5 ý chính, rủi ro và 3 quyết định BGĐ nên chốt.
+8. Huyền viết nhận xét KPI của Hoài kỳ này, chỉ viết nhận xét, giữ nguyên điểm.
+9. Huyền đánh giá toàn bộ KPI của Nhật Vy kỳ 11, chấm theo kết quả kỳ 11.
+10. Huyền xem xét đánh giá KPI của Hoài về thái độ – tuân thủ – deadline, chỉ đề xuất Bảng 6 khi ghi chú nêu rõ sự việc.
+
+B. GÕ VÀO Ô "YÊU CẦU CỦA BAN GIÁM ĐỐC" (sau khi chọn nhân viên + kỳ)
+- Đánh giá toàn diện: chấm từng chỉ tiêu Bảng 1–4 theo kết quả đạt và bằng chứng, đề xuất Bảng 5–7 nếu có căn cứ rõ, viết nhận xét – điểm mạnh – cần cải thiện – đề xuất kỳ tới có số liệu.
+- Bám định hướng năm: đối chiếu từng chỉ tiêu với tài liệu định hướng mục tiêu công ty (tăng trưởng doanh thu, mở mới nhà thuốc UVS, sản phẩm trọng tâm). Chỉ tiêu đóng góp trực tiếp vào mục tiêu công ty mà có kết quả tốt thì ghi nhận rõ; chỉ tiêu lệch định hướng nêu trong Cần cải thiện.
+- Chấm nghiêm: chỉ chấm đủ khi có số liệu/bằng chứng; có kết quả nhưng thiếu bằng chứng tối đa 50% trọng số; không có thông tin thì giữ nguyên điểm và nêu cần bổ sung gì.
+- Doanh số: các mức tăng trưởng chỉ chọn 1 mức cao nhất đạt được; doanh thu thuần vượt mục tiêu 10–18% hoặc từ 19% thì đề xuất Bảng 7; nhận xét nêu rõ con số doanh thu và số khách hàng mới.
+- Phát triển con người: viết đề xuất kỳ tới gồm 3 mục tiêu cụ thể (con số, hạn chót) và 1 kỹ năng cần đào tạo.
+- Cảnh báo sớm: nếu tổng điểm dưới 60 hoặc giảm hơn 10 điểm so kỳ trước, nêu rõ nguyên nhân có thể và đề xuất BGĐ gặp trao đổi.
+- Chỉ nhận xét: không thay đổi điểm, chỉ viết nhận xét của quản lý, điểm mạnh, cần cải thiện, đề xuất kỳ tới.
+
+C. TÀI LIỆU ĐỊNH HƯỚNG NÊN GỬI KÈM (nút "📎 + Thêm ảnh / Word / PDF")
+- Ảnh slide định hướng năm/quý, bảng mục tiêu doanh thu theo kênh/nhóm sản phẩm.
+- File Word/PDF kế hoạch kinh doanh, chính sách thưởng, danh sách sản phẩm trọng tâm.
+- Tài liệu được giữ trên máy, dùng lại cho mọi nhân viên; bỏ tích để tạm không dùng.
+
+LƯU Ý
+- Huyền chỉ chấm theo dữ liệu có trong bảng KPI + tài liệu gửi kèm. Ô "đạt chỉ số" / "bằng chứng" càng đầy đủ thì chấm càng sát.
+- Bật "Tự lưu ngay": Huyền chấm xong bấm Lưu lại luôn. Mọi lần chấm đều có ↩ Hoàn tác (thẻ kết quả hoặc mục "Lần chấm gần đây").
+- Đánh giá toàn bảng cần khóa AI (⚙ Cài đặt). PDF đọc tốt nhất với AI chính (Kie GPT 6.1); nếu AI dự phòng không đọc được PDF/ảnh, Huyền sẽ nói rõ — khi đó dùng Word hoặc dán nội dung.

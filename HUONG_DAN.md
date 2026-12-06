@@ -79,6 +79,19 @@ Biểu tượng logo IDECO xuất hiện trên màn hình chính, mở ra toàn 
 - Trên điện thoại, Huyền **tự chuyển sang Zalo đúng khung chat của KH** và đã chép sẵn tin; anh/chị chỉ cần **Dán → Gửi** (Android/iPhone không cho ứng dụng tự bấm Gửi trong Zalo). Muốn gửi tự động 100% thì dùng máy tính có IDECO SUITE.
 - Tên không phải NV kinh doanh (mặc định *Hoàng Trung Thuần*) bị ẩn khỏi danh sách chọn nhân viên. Sửa ở 📨 Nhắc → Mẫu tin · Lịch (mật khẩu Cài đặt) → ô "Ẩn khỏi danh sách nhân viên".
 
+## 3o. Bản 1.0.19 — Huyền trợ lý Giám đốc đánh giá toàn bảng
+- 🧠 **Huyền – Trợ lý Giám đốc · đánh giá toàn bảng** (tab ⭐ KPI): chọn nhân viên + kỳ → chọn câu lệnh mẫu cho Ban Giám đốc (8 mẫu) hoặc tự gõ yêu cầu → bấm "🧠 Huyền đánh giá toàn bảng". Huyền đọc cả 7 bảng (chỉ tiêu, trọng số, kết quả, bằng chứng, ghi chú, Bảng 5–7, nhận xét cũ, điểm kỳ trước) → phân tích → chấm điểm từng chỉ tiêu Bảng 1–4 (0..trọng số, bậc tăng trưởng chỉ chấm mức cao nhất đạt), đề xuất thêm Bảng 5–7 khi có căn cứ, viết 4 ô Nhận xét – Điểm mạnh – Cần cải thiện – Đề xuất kỳ tới → TỰ BẤM LƯU LẠI (bỏ tích "Tự lưu ngay" nếu muốn duyệt trước). Có ↩ Hoàn tác trả về đúng điểm & nhận xét cũ.
+- 📎 **Tài liệu định hướng mục tiêu công ty**: thêm ảnh / Word (.docx) / PDF / txt → Huyền đối chiếu KPI với định hướng, có mục "🎯 Bám sát định hướng công ty". Tài liệu giữ trên máy, dùng cho mọi nhân viên; bỏ tích để tạm không dùng.
+- Chat: "Huyền đánh giá toàn bộ KPI của Hoài kỳ này…", "…chỉ viết nhận xét" (giữ nguyên điểm), "…kỳ 11". Xem file CAU_LENH_MAU_BAN_GIAM_DOC.txt.
+- Cần khóa AI. Huyền chỉ chấm theo dữ liệu có trong bảng KPI + tài liệu gửi kèm; thiếu căn cứ thì giữ nguyên điểm và nêu cần bổ sung gì.
+
+## 3n. Bản 1.0.18 — Bảng 7 thưởng doanh số & khách hàng
+- 💰 **Bảng 7 – Thưởng doanh số & khách hàng** (trang KPI tổ chức, sau Bảng 6): 6 hạng mục mặc định — Doanh thu thuần tăng 10–18% so mục tiêu +10 · từ 19% trở lên +20 (2 mức chỉ chọn 1) · Phát triển 4 nhà thuốc UVS +15/lần · Phát triển 4 khách hàng nhóm thuốc +10/lần · Giới thiệu thành công 1 sản phẩm mới +15/lần · Đề xuất giải pháp giải quyết vấn đề tốt +15/lần. Sửa được trong "⚙ Cài đặt hạng mục Bảng 7" (lưu Firebase kpiSalesConfig_kd).
+- Tổng cuối kỳ = 4 bảng KPI + Bảng 5 (tối đa 30) − Bảng 6 + Bảng 7 (không giới hạn). Bảng 7 có trong ô tổng đầu trang, file in/PDF, PPTX, bảng tổng hợp BGĐ.
+- Huyền chấm Bảng 7: danh sách thả xuống "💰 Bảng 7", hoặc gõ/Chat tự nhiên: "doanh thu thuần tăng 15% so mục tiêu", "phát triển 9 nhà thuốc UVS" (→ 2 lần), "giới thiệu thành công sản phẩm mới Kids Plus", "đề xuất 2 giải pháp…". Dưới 10% hoặc dưới 4 khách → Huyền báo chưa đủ mức, không chấm. Chọn mức 19% khi đang có mức 10% → tự đổi mức. Hoàn tác trả về đúng như cũ.
+- Xuất Excel/PDF của Huyền có thêm sheet/mục "Bảng 7".
+- ⚠️ Phải đưa index.html mới lên GitHub (duocphamideco/dashboadmuctieukehoach) thì trang KPI mới có Bảng 7 — chưa cập nhật thì Huyền báo "trang KPI chưa có Bảng 7".
+
 ## 3m. Bản 1.0.17 — Chấm KPI đúng kỳ
 - 📅 Ô **Kỳ chấm KPI** (tab ⭐ KPI): mặc định là **kỳ hiện tại** (đang tháng 12 thì chỉ mở bảng KPI kỳ 12 — tính theo tháng của "Ngày lập" như trang KPI). Ô "Bảng KPI của kỳ" chỉ liệt kê bảng thuộc kỳ đang chọn.
 - Nhân viên chưa có bảng của kỳ → Huyền báo và **không chấm sang kỳ khác**; cần lập bảng (ngày lập trong tháng đó) ở trang KPI trước.
