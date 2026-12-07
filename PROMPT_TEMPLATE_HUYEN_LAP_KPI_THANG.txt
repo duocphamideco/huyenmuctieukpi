@@ -1,0 +1,111 @@
+PROMPT TEMPLATE – HUYỀN LẬP KPI THÁNG (dành cho Ban Giám đốc IDECO)
+Áp dụng: HUYỀN QUẢN LÝ KPI - KH 2.0.0 / IDECO SUITE 1.1.9 / Huyền KPI mobile 1.0.22
+=====================================================================
+
+I. CÁCH DÙNG NHANH
+1) Mở Huyền → tab ⭐ KPI → thẻ "🗓️ Huyền lập KPI tháng".
+2) Chọn "Kỳ lập KPI" (kiểm tra đúng tháng).
+3) Ở "📌 Câu lệnh mẫu…" chọn "🧩 Khung prompt chuẩn — điền số liệu (khuyên dùng)".
+   Huyền chèn sẵn khung 9 dòng (mục II) vào ô mục tiêu.
+4) Thay mỗi "__" bằng con số / nội dung thật. Dòng nào không dùng: để nguyên "__" hoặc xóa — Huyền tự bỏ qua.
+5) (Nên có) Thêm ảnh / Word / PDF mục tiêu từng bộ phận ở thẻ "🧠 Trợ lý Giám đốc" (dùng chung).
+6) Chọn nhân viên, kiểm tra dòng 💼 chức danh và mẫu KPI → bấm "🗓️ Huyền lập KPI tháng" → nhập mật khẩu cấp quản lý.
+
+Huyền làm theo các quy tắc sau:
+- Chỉ đọc dòng [MỤC TIÊU CÔNG TY] và dòng của ĐÚNG bộ phận / chức danh nhân viên đó.
+- Giữ đúng con số BGĐ ghi, không tự nâng hay hạ.
+- Việc ở [ƯU TIÊN TRỌNG SỐ] được trọng số cao nhất.
+- Không bao giờ giao việc ở [KHÔNG GIAO].
+- Hạn chót luôn nằm trong tháng và không muộn hơn [HẠN CHÓT CHUNG].
+- Bảng 1 có từ 2 đến 5 nhiệm vụ. Tổng điểm Bảng 1 = 100 − điểm chuẩn Bảng 2–4.
+
+II. KHUNG PROMPT CHUẨN (sao chép nếu cần)
+---------------------------------------------------------------------
+[KỲ KPI] Tháng __/____
+[MỤC TIÊU CÔNG TY] Doanh thu thuần: __ tỷ (tăng __% so tháng trước) · Mở mới: __ nhà thuốc UVS · Sản phẩm trọng tâm: __
+[KINH DOANH] __
+[KẾ TOÁN – CÔNG NỢ] __
+[KHO – SOP] __
+[GIAO NHẬN] __
+[ƯU TIÊN TRỌNG SỐ] Việc quan trọng nhất (trọng số cao nhất): __
+[KHÔNG GIAO] __ (việc đã có ở Bảng 2–4 hoặc không muốn giao)
+[HẠN CHÓT CHUNG] Hoàn thành trước ngày __
+---------------------------------------------------------------------
+
+Cách viết từng dòng cho chuẩn:
+- Mỗi ý = ĐỘNG TỪ + CON SỐ + PHẠM VI + HẠN.
+  Đúng: "Thu hồi ≥ 90% nợ quá hạn > 30 ngày trước 25/01"
+  Chưa tốt: "cố gắng thu hồi công nợ"
+- Không dùng từ mơ hồ: "tốt hơn", "tích cực", "đẩy mạnh" (không kèm số).
+- Mỗi bộ phận tối đa 3 ý. Nhiều hơn thì Huyền phải chọn bớt.
+- Tên sản phẩm, chuỗi, khu vực ghi đúng như trong ERP (VD: Kids Plus, UVS Silicone, UVS Nailcare).
+
+III. VÍ DỤ ĐÃ ĐIỀN – THÁNG 01/2027
+---------------------------------------------------------------------
+[KỲ KPI] Tháng 01/2027
+[MỤC TIÊU CÔNG TY] Doanh thu thuần: 18 tỷ (tăng 12% so tháng trước) · Mở mới: 40 nhà thuốc UVS · Sản phẩm trọng tâm: Kids Plus, UVS Silicone
+[KINH DOANH] Mỗi NV mở mới ≥ 8 nhà thuốc UVS, đơn đầu ≥ 1 triệu; đào tạo Kids Plus cho ≥ 5 nhà thuốc
+[KẾ TOÁN – CÔNG NỢ] Thu hồi nợ quá hạn > 30 ngày ≥ 90%; đối soát công nợ chuỗi trước 20/01
+[KHO – SOP] Kiểm kê FEFO toàn kho trước 15/01; xử lý 100% hàng cận date < 6 tháng; cập nhật SOP nhập kho
+[GIAO NHẬN] Giao đúng hẹn ≥ 98%
+[ƯU TIÊN TRỌNG SỐ] Mở mới nhà thuốc UVS · thu hồi công nợ
+[KHÔNG GIAO] Báo cáo tuần (đã có ở Bảng 2)
+[HẠN CHÓT CHUNG] Hoàn thành trước ngày 28/01/2027
+---------------------------------------------------------------------
+Kết quả mong đợi (thử với dữ liệu giả lập):
+- Nguyễn Thị Hồng Phấn (Phụ trách kho – SOP): Bảng 2 55 + Bảng 3 25 + Bảng 4 10 → Bảng 1 = 10 điểm.
+  · Kiểm kê FEFO toàn kho dược, lệch = 0 trước 15/01/2027 (ưu tiên).
+  · Xử lý 100% lô cận date dưới 6 tháng trước 22/01/2027.
+  · SOP nhập kho bản mới được duyệt, đào tạo 100% NV kho trước 28/01/2027.
+- Bùi Thị Khánh Ly (KT bán hàng – kho – công nợ):
+  · Thu hồi ≥ 90% nợ quá hạn > 30 ngày trước 25/01/2027 (ưu tiên).
+  · Đối soát và ký xác nhận công nợ 100% chuỗi trước 20/01/2027.
+
+IV. MẪU THEO THỜI ĐIỂM TRONG NĂM (chép vào dòng phù hợp)
+- Tháng tăng tốc doanh số:
+  [KINH DOANH] Mỗi NV doanh thu thuần ≥ __ triệu; mở mới ≥ __ nhà thuốc có đơn đầu ≥ __ triệu; tỉ lệ KH lập đơn ≥ __%
+- Tháng đẩy sản phẩm mới:
+  [KINH DOANH] Giới thiệu __ cho ≥ __ nhà thuốc; ≥ __ đơn đầu tiên; trưng bày có ảnh tại ≥ __ điểm bán
+- Tháng chuẩn hóa quy trình:
+  [KẾ TOÁN – CÔNG NỢ] Báo cáo đúng hạn 100%; sai sót số liệu = 0; hoàn thiện checklist __ trước ngày __
+  [KHO – SOP] Ban hành / cập nhật SOP __; đào tạo 100% NV kho; tự kiểm GSP đạt ≥ __%
+- Cuối năm / cuối quý:
+  [KẾ TOÁN – CÔNG NỢ] Thu hồi ≥ __% nợ quá hạn; chốt đối chiếu công nợ 100% KH trước ngày __
+  [KHO – SOP] Kiểm kê cuối kỳ trước ngày __; hàng cận date < 6 tháng có phương án 100%
+- Tháng có Tết / nghỉ lễ: thêm vào [HẠN CHÓT CHUNG] "trước kỳ nghỉ, chậm nhất ngày __".
+
+V. CÂU LỆNH CHAT MẪU (gõ ở tab Chat)
+- Huyền lập KPI tháng 1 cho tất cả nhân viên chưa có bảng
+- Huyền lập KPI tháng 1 cho Khánh Ly, ưu tiên thu hồi công nợ quá hạn
+- Huyền lập KPI tháng 1 cho Hồng Phấn, tập trung kiểm kê FEFO và xử lý hàng cận date
+- Huyền lập KPI tháng 2 cho Nhật Vy, mở mới 8 nhà thuốc UVS và đào tạo Kids Plus
+Lưu ý: nếu ô mục tiêu đã có khung chuẩn, Huyền giữ nguyên khung và thêm câu chat thành dòng [YÊU CẦU CHAT],
+rồi ưu tiên áp dụng dòng đó cho đúng nhân viên được nêu tên. Vì vậy nên điền khung chuẩn trước, rồi ra lệnh chat cho từng người.
+
+VI. TÀI LIỆU MỤC TIÊU BỘ PHẬN (Word / PDF) – BỐ CỤC NÊN DÙNG
+Đặt tên file: MUC_TIEU_BO_PHAN_THANG_MM_YYYY.docx (hoặc .pdf)
+  1. Mục tiêu công ty tháng: doanh thu, khách mới, sản phẩm trọng tâm (có số).
+  2. Từng bộ phận, mỗi bộ phận một đề mục:
+     - Tên bộ phận + chức danh áp dụng (ghi đúng như cài đặt BẢNG ĐÁNH GIÁ)
+     - Mục tiêu (có số)
+     - Nhiệm vụ mong đợi (động từ + đầu ra + hạn)
+     - Việc KHÔNG giao trong tháng
+  3. Hạn chót chung, các mốc họp, kiểm tra.
+Ảnh slide chụp rõ chữ, mỗi ảnh một trang.
+
+VII. KIỂM TRA TRƯỚC KHI BẤM LẬP
+[ ] Đúng kỳ (tháng) cần lập
+[ ] Mọi nhân viên có dòng 💼 chức danh (không còn cảnh báo vàng "chưa khai chức danh")
+[ ] Mẫu KPI của từng người đúng vị trí (có thể đổi tay)
+[ ] Khung prompt đã điền số; dòng không dùng để "__"
+[ ] Tài liệu 📎 đúng tháng (xóa tài liệu cũ nếu không còn áp dụng)
+[ ] "Tự lưu ngay" đang bật
+Sau khi lập: bấm "🌐 Xem trang KPI" đọc lại Bảng 1, chỉnh trực tiếp nếu cần.
+
+VIII. LỖI THƯỜNG GẶP
+- Cảnh báo "Bảng 2–4 của mẫu đã 105 điểm chuẩn (≥ 100) → Bảng 1 = 0":
+  Mẫu Kinh doanh hiện là 45 + 30 + 30 = 105. Muốn Bảng 1 có điểm, giảm trọng số Bảng 2–4 của mẫu này.
+- Nhiệm vụ không đúng bộ phận: kiểm tra chức danh trong cài đặt BẢNG ĐÁNH GIÁ, và ghi rõ nhãn bộ phận trong khung.
+- Huyền bỏ qua nhân viên: người đó đã có bảng kỳ này. Muốn lập thêm, tick "Lập thêm cho NV đã có bảng kỳ này".
+- Nhập mật khẩu báo sai: mật khẩu đã được đổi trong Cài đặt. Hỏi người quản trị mật khẩu mới.
+- AI bận hoặc lỗi: Huyền tự lập Bảng 1 theo gợi ý của mẫu vị trí (vẫn đủ điểm). BGĐ nên đọc lại và chỉnh.

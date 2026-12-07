@@ -158,7 +158,7 @@ const HDA_DEFAULT_SETTINGS = {
   ],
   ai: {
     routes: [
-      { name: 'Kie · GPT 6.1 Terra', type: 'codex', url: 'https://api.kie.ai/codex/v1/responses', model: 'gpt-6-1-terra', effort: 'low', key: HDA_KIE_KEY },
+      { name: 'Kie · GPT 6.2 Sol', type: 'codex', url: 'https://api.kie.ai/codex/v1/responses', model: 'gpt-6-2-sol', effort: 'low', key: HDA_KIE_KEY },
       { name: 'Kie · Gemini 3.8 Flash (dự phòng)', type: 'chat', url: 'https://api.kie.ai/gemini-3-8-flash-openai/v1/chat/completions', model: '', key: HDA_KIE_KEY },
       { name: 'Kie · DeepSeek V4.1 Flash (dự phòng 2)', type: 'responses', url: 'https://api.kie.ai/openai/v1/responses', model: 'deepseek-v4-1-flash', key: HDA_KIE_KEY }
     ],

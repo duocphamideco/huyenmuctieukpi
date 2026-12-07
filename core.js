@@ -40,6 +40,11 @@ HDA.normalizeSettings = function (raw) {
   HDA_DEFAULT_SETTINGS.skills.forEach(d => { if (!s.skills.find(x => x.id === d.id)) s.skills.push(HDA.clone(d)); });
   s.ai = Object.assign(HDA.clone(HDA_DEFAULT_SETTINGS.ai), s.ai || {});
   if (!Array.isArray(s.ai.routes) || !s.ai.routes.length) s.ai.routes = HDA.clone(HDA_DEFAULT_SETTINGS.ai.routes);
+  // 2.1.0: nâng GPT 6.1 Terra → GPT 6.2 Sol cho cài đặt đã lưu (máy & Firebase)
+  s.ai.routes.forEach(r => { if (!r) return;
+    if (/gpt[\s.-]*6[\s.-]*1[\s.-]*terra/i.test(r.model || '')) r.model = 'gpt-6-2-sol';
+    if (r.name) r.name = String(r.name).replace(/GPT[\s-]*6\.1\s*Terra/i, 'GPT 6.2 Sol');
+    if (r.type === 'codex' && (!r.effort || r.effort === 'none')) r.effort = 'low'; });
   s.freeChat = Object.assign(HDA.clone(HDA.FREECHAT_DEF), s.freeChat || {});
   return s;
 };
@@ -173,7 +178,7 @@ HDA.callRoute = async function (route, messages, signal, o) {
   const headers = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + route.key };
   let body;
   if (route.type === 'codex') {
-    // Kie GPT 6.1 Terra: POST /codex/v1/responses (chuẩn OpenAI Responses)
+    // Kie GPT 6.2 Sol: POST /codex/v1/responses (chuẩn OpenAI Responses)
     const sys = messages.filter(m => m.role === 'system').map(m => m.content).join('\n\n');
     const conv = messages.filter(m => m.role !== 'system').map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user',
       content: (m.images && m.images.length) || (m.pdfs && m.pdfs.length)
@@ -181,7 +186,7 @@ HDA.callRoute = async function (route, messages, signal, o) {
         : m.content }));
     const effort = o.effort || route.effort || 'low';
     const stream = !!(o.onDelta && !HDA._noStream[route.url]);
-    const mk = (input, st) => JSON.stringify({ model: route.model || 'gpt-6-1-terra', instructions: sys, input, reasoning: { effort }, stream: !!st });
+    const mk = (input, st) => JSON.stringify({ model: route.model || 'gpt-6-2-sol', instructions: sys, input, reasoning: { effort }, stream: !!st });
     let res = await HDA.fetchTimeout(route.url, { method: 'POST', headers, body: mk(conv, stream) }, T, signal);
     let text = null, raw = '';
     if (res.ok && stream) text = await HDA.readStream(res, o.onDelta);
@@ -216,11 +221,11 @@ HDA.callRoute = async function (route, messages, signal, o) {
 };
 
 /** Tên hiển thị trong khung chat: không lộ tên model. */
-HDA.publicName = function (idx) { return idx === 0 ? 'Huyền 6.1' : 'Huyền 6.1 · dự phòng ' + idx; };
+HDA.publicName = function (idx) { return idx === 0 ? 'Huyền 6.2' : 'Huyền 6.2 · dự phòng ' + idx; };
 HDA.sanitize = function (text) {
   let t = String(text || '');
-  (HDA.settings && HDA.settings.ai && HDA.settings.ai.routes || []).forEach((r, i) => { if (r.name) t = t.split(r.name).join(HDA.publicName(i)); if (r.model) t = t.split(r.model).join('Huyền 6.1'); });
-  return t.replace(/gpt[\s-]*6[.\-]?1[\s-]*terra/ig, 'Huyền 6.1').replace(/gemini[\s-]*[\d.]+[\s-]*flash/ig, 'Huyền 6.1').replace(/deepseek[\s-]*v?[\d.]*[\s-]*(flash)?/ig, 'Huyền 6.1').replace(/kie(\.ai)?\s*·\s*/ig, '');
+  (HDA.settings && HDA.settings.ai && HDA.settings.ai.routes || []).forEach((r, i) => { if (r.name) t = t.split(r.name).join(HDA.publicName(i)); if (r.model) t = t.split(r.model).join('Huyền 6.2'); });
+  return t.replace(/gpt[\s-]*6[.\-]?[12][\s-]*(terra|sol)/ig, 'Huyền 6.2').replace(/gemini[\s-]*[\d.]+[\s-]*flash/ig, 'Huyền 6.2').replace(/deepseek[\s-]*v?[\d.]*[\s-]*(flash)?/ig, 'Huyền 6.2').replace(/kie(\.ai)?\s*·\s*/ig, '');
 };
 const HDA_RETRYABLE = e => e && (e.name === 'TypeError' || /HTTP (429|5\d\d)|Failed to fetch|NetworkError|network|ECONN|quá thời gian|AbortError|rỗng/i.test(String(e.message || e)));
 const HDA_TOO_LONG = e => /HTTP (400|413)|context|too long|maximum|token|quá dài|length/i.test(String(e && e.message || e));

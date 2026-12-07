@@ -3,7 +3,7 @@
  * Chỉ làm những gì người dùng làm bằng tay: đăng nhập, mở module, bấm, nhập, lọc, đọc.
  * Không ghi/xóa dữ liệu Firebase. */
 (function () {
-  if (window.__HDA__ && window.__HDA__.v === 12) return;
+  if (window.__HDA__ && window.__HDA__.v === 14) return;
 
   const norm = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -566,6 +566,110 @@
     if (!okMsg) return { ok: false, error: errMsg ? clip(errMsg, 240) : 'Chưa thấy xác nhận lưu (mạng chậm?) — mở trang KPI kiểm tra lại.', before, after, missing };
     return { ok: true, saved: true, synced: /đồng bộ sang BẢNG ĐÁNH GIÁ/.test(okMsg) && !/chưa tự đồng bộ/.test(okMsg), before, after: kpiState(w), missing };
   }
+  /* ---------- 🗓️ Huyền lập KPI tháng: mẫu theo vị trí → Bảng 2–4 cấu hình sẵn → Bảng 1 do Huyền đề xuất → Lưu ---------- */
+  function kpiStdPoints(cfg) {
+    // Điểm chuẩn mỗi bảng: chỉ tiêu thường cộng đủ; nhóm "mức" (exclusiveGroup) tính MỨC THẤP NHẤT (mức đạt chuẩn), các mức cao hơn là phần vượt.
+    const one = t => { const items = (cfg && cfg[t] && cfg[t].items) || []; let s = 0; const g = {};
+      items.forEach(x => { const v = parseFloat(x.kpiScore) || 0; if (x.exclusiveGroup) g[x.exclusiveGroup] = g[x.exclusiveGroup] == null ? v : Math.min(g[x.exclusiveGroup], v); else s += v; });
+      Object.values(g).forEach(v => { s += v; }); return Math.round(s * 100) / 100; };
+    return { b2: one('table2'), b3: one('table3'), b4: one('table4') };
+  }
+  /** Chức danh chuẩn ở cài đặt BẢNG ĐÁNH GIÁ (positionId) → mẫu KPI theo vị trí. Chỉ đoán theo bộ phận khi NV chưa khai chức danh. */
+  const KPI_POS = { ktt: ['ktt', 'Trưởng bộ phận Kế toán – Kho vận (kiêm Kế toán trưởng)'], bhh: ['bhh', 'Kế toán bán hàng – Kho – Công nợ'], nss: ['bhh', 'Kế toán tiền lương – BHXH/BHYT – Hồ sơ lao động'],
+    sop: ['sop', 'Phụ trách SOP – Điều phối hàng hóa trong Kho Dược'], gnh: ['', 'Giao nhận & Điều phối giao nhận'], kdn: ['kd_staff', 'Kinh Doanh — doanh thu, khách hàng & phát triển thị trường'] };
+  function kpiSuggest(w, emp) {
+    let keys = []; try { keys = JSON.parse(w.eval('JSON.stringify(kpiAllTemplates().map(t=>t.key))')); } catch (e) {}
+    const pos = String(emp.positionId || '').trim(), role = norm(emp.role), dept = norm(emp.dept), lead = /truong|quan ly|phu trach/.test(role);
+    const label = String(emp.positionLabel || (KPI_POS[pos] || [])[1] || '').trim();
+    if (pos && keys.includes(pos)) return { key: pos, by: 'pos', label };
+    if (pos && KPI_POS[pos]) { let k = KPI_POS[pos][0]; if (pos === 'kdn' && lead) k = 'kd_lead'; return { key: keys.includes(k) ? k : '', by: k ? 'pos' : 'nopos', label }; }
+    let key = '';
+    if (dept.includes('kinh doanh')) key = lead ? 'kd_lead' : 'kd_staff';
+    else if (dept.includes('kho') && lead) key = 'kv';
+    else if (dept.includes('kho')) key = 'sop';
+    else if (dept.includes('ke toan')) key = lead ? 'ktt' : 'bhh';
+    return { key: keys.includes(key) ? key : '', by: key ? 'dept' : 'none', label };
+  }
+  function kpiSuggestKey(w, emp) { return kpiSuggest(w, emp).key; }
+  /** Danh mục mẫu KPI theo vị trí + nhân viên (kèm mẫu gợi ý). */
+  async function kpiMakeInfo() {
+    const o = await kpiOpen(); if (!o.ok) return o; const w = o.w;
+    for (let i = 0; i < 40; i++) { let n = 0; try { n = w.eval('Object.keys(sourceEmployeeDirectory||{}).length'); } catch (e) {} if (n) break; await sleep(250); }
+    let tpls = [], emps = [];
+    try { tpls = JSON.parse(w.eval('JSON.stringify(kpiAllTemplates().map(t=>({key:t.key,label:t.label,builtIn:!!t.builtIn,official:!!t.useOfficialKd})))')); } catch (e) {}
+    try { emps = JSON.parse(w.eval('JSON.stringify(sourceEmployeeList())')); } catch (e) {}
+    emps = emps.map(e => { const g = kpiSuggest(w, e); return Object.assign({}, e, { suggest: g.key, suggestBy: g.by, posLabel: g.label }); });
+    return { ok: true, templates: tpls, employees: emps };
+  }
+  /** Mở bảng KPI MỚI cho NV, nạp mẫu vị trí (Bảng 2–4), Bảng 1 để trống. Trả về chỉ tiêu Bảng 2–4 + điểm chuẩn + gợi ý Bảng 1 của mẫu. */
+  async function kpiNewDraft(spec) {
+    const o = await kpiOpen(); if (!o.ok) return o; const w = o.w;
+    spec = spec || {};
+    for (let i = 0; i < 40; i++) { let n = 0; try { n = w.eval('Object.keys(sourceEmployeeDirectory||{}).length'); } catch (e) {} if (n) break; await sleep(250); }
+    let emp = null; try { emp = JSON.parse(w.eval('JSON.stringify(sourceEmployeeDirectory[' + JSON.stringify(String(spec.empId)) + ']||null)')); } catch (e) {}
+    if (!emp) return { ok: false, error: 'Không thấy nhân viên ' + spec.empId + ' trong danh mục KPI tổ chức' };
+    const key = spec.tplKey || kpiSuggestKey(w, emp);
+    const date = /^\d{4}-\d{2}-\d{2}$/.test(spec.date || '') ? spec.date : new Date().toISOString().slice(0, 10);
+    let r;
+    try {
+      r = JSON.parse(w.eval(`(function(empId, who, key, date){
+        try{kpiListModal.style.display='none'}catch(e){}
+        resetMainForm(); try{ if(typeof showForm==='function') showForm(); }catch(e){}
+        populateCreatorDropdown(empId, who);
+        document.getElementById('creationDate').value = date;
+        try{ applyCreatorDirectorySelection(); }catch(e){}
+        const tpl = kpiAllTemplates().find(x => x.key === key);
+        const period = date.slice(0, 7);
+        if (tpl) CURRENT_CONFIG = tpl.useOfficialKd ? JSON.parse(JSON.stringify(OFFICIAL_KD_CONFIG)) : kpiFillTokens(tpl.config, period);
+        renderAllConfigTables();
+        kpiTable1Body.innerHTML = ''; rowCounter = 0;
+        try{ const s=document.getElementById('kpiPresetSelect'); if(s&&tpl) s.value=key; }catch(e){}
+        calculateAllScores(); try{updateFormStatusBadge();}catch(e){}
+        const ex = tpl ? kpiFillTokens(tpl.table1 || [], period) : [];
+        return JSON.stringify({ tpl: tpl ? { key: tpl.key, label: tpl.label, official: !!tpl.useOfficialKd } : null, config: CURRENT_CONFIG, examples: ex,
+          emp: { id: empId, who: document.getElementById('creatorName').value, dept: document.getElementById('department').value }, idSet: document.getElementById('creatorEmployeeId').value });
+      })(${JSON.stringify(String(spec.empId))}, ${JSON.stringify(emp.who || '')}, ${JSON.stringify(key)}, ${JSON.stringify(date)})`));
+    } catch (e) { return { ok: false, error: 'Không mở được bảng KPI mới: ' + clip(e.message || e, 160) }; }
+    if (String(r.idSet) !== String(spec.empId)) return { ok: false, error: 'Chưa chọn được nhân viên ' + (emp.who || spec.empId) + ' trên trang KPI' };
+    const pick = t => ((r.config && r.config[t] && r.config[t].items) || []).map(x => ({ indicator: clip(x.indicator, 220), target: clip(x.target, 140), kpiScore: parseFloat(x.kpiScore) || 0, group: x.exclusiveGroup || '' }));
+    const std = kpiStdPoints(r.config);
+    return { ok: true, empId: String(spec.empId), emp: Object.assign({}, emp, r.emp), date, period: date.slice(0, 7), tpl: r.tpl, tplKey: key, std, remain: Math.round((100 - std.b2 - std.b3 - std.b4) * 100) / 100,
+      t2: pick('table2'), t3: pick('table3'), t4: pick('table4'), titles: { table2: r.config && r.config.table2 && r.config.table2.title, table3: r.config && r.config.table3 && r.config.table3.title, table4: r.config && r.config.table4 && r.config.table4.title },
+      examples: (r.examples || []).map(x => ({ kpiIndicator: x.kpiIndicator, achievedIndicator: x.achievedIndicator, kpiScore: parseFloat(x.kpiScore) || 0 })) };
+  }
+  /** Điền Bảng 1 vào bảng mới đang mở (đúng NV + kỳ) rồi bấm Lưu lại. */
+  async function kpiNewFill(spec) {
+    const o = await kpiOpen(); if (!o.ok) return o; const w = o.w;
+    spec = spec || {};
+    const g = id => (w.document.getElementById(id) || {}).value || '';
+    let cur = ''; try { cur = w.eval('currentKpiId||""'); } catch (e) {}
+    if (cur) return { ok: false, error: 'Trang KPI đang mở một bảng đã lưu — Huyền dừng để không ghi đè.' };
+    if (String(g('creatorEmployeeId')) !== String(spec.empId)) return { ok: false, error: 'Bảng mới đang mở không đúng nhân viên — Huyền dừng.' };
+    if (spec.period && g('creationDate').slice(0, 7) !== spec.period) return { ok: false, error: 'Ngày lập không thuộc kỳ ' + spec.period + ' — Huyền dừng.' };
+    try { w.eval('kpiTable1Body.innerHTML="";rowCounter=0;'); } catch (e) {}
+    (spec.rows || []).forEach(r => { try { w.addKpiRow({ kpiIndicator: String(r.kpiIndicator || ''), achievedIndicator: String(r.achievedIndicator || ''), kpiScore: String(r.kpiScore == null ? '' : r.kpiScore), scoreEvaluation: '0', reportNotes: '' }); } catch (e) {} });
+    if (!(spec.rows || []).length) { try { w.addKpiRow(); } catch (e) {} }
+    try { w.eval('calculateAllScores()'); } catch (e) {}
+    if (spec.save === false) return { ok: true, saved: false };
+    const sv = await kpiSaveForm(w);
+    if (!sv.ok) return sv;
+    let id = ''; try { id = String(w.eval('currentKpiId||""')); } catch (e) {}
+    return { ok: true, saved: true, synced: sv.synced, recordId: id };
+  }
+  async function kpiSaveForm(w) {
+    const msgs = [], oa = w.alert, oc = w.confirm;
+    w.alert = m => { msgs.push(String(m)); };
+    w.confirm = m => { msgs.push(String(m)); return false; };
+    try {
+      const btn = w.document.getElementById('saveKpiBtn');
+      if (!btn) return { ok: false, error: 'Không thấy nút Lưu lại' };
+      realClick(btn);
+      for (let i = 0; i < 75 && !msgs.some(m => /^\s*(✅|❌)|Vui lòng/.test(m)); i++) await sleep(200);
+    } finally { setTimeout(() => { w.alert = oa; w.confirm = oc; }, 300); }
+    const okMsg = msgs.find(m => /^\s*✅/.test(m)), errMsg = msgs.find(m => /^\s*❌|Vui lòng/.test(m));
+    if (!okMsg) return { ok: false, error: errMsg ? clip(errMsg, 240) : 'Chưa thấy xác nhận lưu (mạng chậm?) — mở trang KPI kiểm tra lại.' };
+    return { ok: true, synced: /đồng bộ sang BẢNG ĐÁNH GIÁ/.test(okMsg) && !/chưa tự đồng bộ/.test(okMsg) };
+  }
   /** Đọc bảng KPI đang lưu (mở trang nếu cần). */
   /** Đọc đủ bảng KPI cho Huyền đánh giá toàn bảng (Bảng 1–7 + ghi chú + nhận xét). */
   async function kpiReadAll(recordId) {
@@ -588,5 +692,5 @@
     for (let i = 0; i < 100; i++) { await sleep(300); if (o.w.document.getElementById('saveKpiBtn').style.display !== 'none') break; }
     return { ok: true };
   }
-  window.__HDA__ = { v: 12, kpiApply, kpiReadAll, kpiRead, kpiPdf, clickIn, readSel, autoConfirm, clickAll, moduleVar, waitFor, ordersEnsureStaff, probe, unlock, frameUnlock, openModule, read, click, fill, ordersData, ordersFilterStaff, ordersShowOnly };
+  window.__HDA__ = { v: 14, kpiApply, kpiReadAll, kpiMakeInfo, kpiNewDraft, kpiNewFill, kpiRead, kpiPdf, clickIn, readSel, autoConfirm, clickAll, moduleVar, waitFor, ordersEnsureStaff, probe, unlock, frameUnlock, openModule, read, click, fill, ordersData, ordersFilterStaff, ordersShowOnly };
 })();

@@ -79,6 +79,18 @@ Biểu tượng logo IDECO xuất hiện trên màn hình chính, mở ra toàn 
 - Trên điện thoại, Huyền **tự chuyển sang Zalo đúng khung chat của KH** và đã chép sẵn tin; anh/chị chỉ cần **Dán → Gửi** (Android/iPhone không cho ứng dụng tự bấm Gửi trong Zalo). Muốn gửi tự động 100% thì dùng máy tính có IDECO SUITE.
 - Tên không phải NV kinh doanh (mặc định *Hoàng Trung Thuần*) bị ẩn khỏi danh sách chọn nhân viên. Sửa ở 📨 Nhắc → Mẫu tin · Lịch (mật khẩu Cài đặt) → ô "Ẩn khỏi danh sách nhân viên".
 
+## 3q. Bản 1.0.21 — Mẫu theo chức danh + mật khẩu cấp quản lý
+- 💼 **Mẫu KPI bám chức danh** khai ở cài đặt BẢNG ĐÁNH GIÁ (positionId): ktt → Kế toán trưởng · bhh (Kế toán bán hàng – Kho – Công nợ) và nss (Kế toán tiền lương) → Kế toán bán hàng – công nợ – kho · sop (Phụ trách SOP – Kho Dược) → Phụ trách kho – GSP/GDP, SOP · kdn (Kinh Doanh) → Nhân viên kinh doanh (trưởng/quản lý/phụ trách → Phụ trách kinh doanh) · gnh (Giao nhận) chưa có mẫu → chọn tay. Danh sách hiện rõ "💼 chức danh (mã)"; NV chưa khai chức danh thì Huyền mới đoán theo bộ phận và hiện cảnh báo vàng để khai lại.
+- 🔐 **Mật khẩu cấp quản lý** cho "Huyền lập KPI tháng": mặc định capquanly@2027. Bấm "🗓️ Huyền lập KPI tháng" (hoặc ra lệnh trong Chat) → nhập mật khẩu → mở khóa 30 phút trên máy đó (🔒 để khóa lại ngay).
+- Đổi mật khẩu: Cài đặt (mật khẩu Cài đặt) → thẻ "🔐 Mật khẩu cấp quản lý" → nhập mật khẩu hiện tại + mật khẩu mới (≥ 8 ký tự) 2 lần → lưu Firebase Realtime (kpikdchuyenvien · huyenSecurity_v1/kpiMake), dùng chung mọi máy và điện thoại. Chỉ lưu mã băm SHA-256, không lưu mật khẩu dạng chữ.
+
+## 3p. Bản 1.0.20 — Huyền lập KPI tháng
+- 🗓️ **Huyền lập KPI tháng · trợ lý Ban Giám đốc** (tab ⭐ KPI): chọn kỳ lập (mặc định tháng này, từ ngày 20 là tháng tới) → nhập mục tiêu kinh doanh BGĐ (có 5 câu lệnh mẫu) → Huyền đọc nhân viên + vị trí công tác từ danh mục KPI tổ chức, tự gợi ý mẫu KPI theo vị trí (đổi được từng người) → mở bảng KPI mới, nạp Bảng 2–4 đã thiết lập sẵn của mẫu → AI đề xuất Bảng 1 (2–5 nhiệm vụ, tiêu chí đo được, hạn chót trong kỳ) với tổng điểm = 100 − điểm chuẩn Bảng 2–4 → TỰ BẤM LƯU LẠI từng người → báo kết quả + thông báo máy tính + ghi "Lần chấm gần đây".
+- Tài liệu mục tiêu từng bộ phận / nhiệm vụ mong đợi: thêm ảnh / Word / PDF ở thẻ 🧠 Trợ lý Giám đốc (dùng chung) — Huyền chọn đúng mục tiêu thuộc bộ phận, chức danh của từng người.
+- Điểm chuẩn Bảng 2–4: chỉ tiêu thường cộng đủ; nhóm "mức" (bậc tăng trưởng) tính mức thấp nhất. Nếu Bảng 2–4 của mẫu đã ≥ 100 (VD mẫu "Nhân viên kinh doanh – chuẩn BGĐ đã chốt" = 105) → Bảng 1 chỉ ghi nhiệm vụ 0 điểm và Huyền cảnh báo để BGĐ chỉnh mẫu.
+- Không lập trùng: NV đã có bảng kỳ đó sẽ bỏ tích sẵn (tích "Lập thêm…" nếu muốn). Bỏ tích "Tự lưu ngay" để xem trước rồi bấm "Lưu tất cả". Không có AI → Huyền dùng gợi ý Bảng 1 của mẫu, chia lại điểm cho đủ 100.
+- Chat: "Huyền lập KPI tháng 1 cho các bạn, tập trung tăng trưởng doanh thu…" (mọi NV chưa có bảng) · "Huyền lập KPI tháng 1 cho Khánh Ly…" (1 người).
+
 ## 3o. Bản 1.0.19 — Huyền trợ lý Giám đốc đánh giá toàn bảng
 - 🧠 **Huyền – Trợ lý Giám đốc · đánh giá toàn bảng** (tab ⭐ KPI): chọn nhân viên + kỳ → chọn câu lệnh mẫu cho Ban Giám đốc (8 mẫu) hoặc tự gõ yêu cầu → bấm "🧠 Huyền đánh giá toàn bảng". Huyền đọc cả 7 bảng (chỉ tiêu, trọng số, kết quả, bằng chứng, ghi chú, Bảng 5–7, nhận xét cũ, điểm kỳ trước) → phân tích → chấm điểm từng chỉ tiêu Bảng 1–4 (0..trọng số, bậc tăng trưởng chỉ chấm mức cao nhất đạt), đề xuất thêm Bảng 5–7 khi có căn cứ, viết 4 ô Nhận xét – Điểm mạnh – Cần cải thiện – Đề xuất kỳ tới → TỰ BẤM LƯU LẠI (bỏ tích "Tự lưu ngay" nếu muốn duyệt trước). Có ↩ Hoàn tác trả về đúng điểm & nhận xét cũ.
 - 📎 **Tài liệu định hướng mục tiêu công ty**: thêm ảnh / Word (.docx) / PDF / txt → Huyền đối chiếu KPI với định hướng, có mục "🎯 Bám sát định hướng công ty". Tài liệu giữ trên máy, dùng cho mọi nhân viên; bỏ tích để tạm không dùng.
@@ -148,3 +160,10 @@ Biểu tượng logo IDECO xuất hiện trên màn hình chính, mở ra toàn 
 | `worker.js` | Chạy phần phân tích dữ liệu tách riêng khỏi giao diện |
 | `shim.js` | Thay API extension bằng API web |
 | `sw.js`, `manifest.webmanifest`, `icons/` | Cài như ứng dụng, mở nhanh |
+
+## 3r. Bản 1.0.22 — Khung prompt chuẩn lập KPI tháng
+- Ở thẻ 🗓️ Huyền lập KPI tháng → "📌 Câu lệnh mẫu…" → "🧩 Khung prompt chuẩn" → điền số vào chỗ "__". Huyền chỉ dùng dòng công ty + dòng bộ phận của từng người, giữ đúng con số, ưu tiên đúng việc, không giao việc ở [KHÔNG GIAO].
+- Ra lệnh Chat khi đã có khung: Huyền giữ khung, thêm dòng [YÊU CẦU CHAT].
+
+## 3s. Bản 1.0.23 — GPT 6.2 Sol
+- AI chính đổi sang GPT 6.2 Sol (Kie). Cài đặt đã lưu tự đổi. Đánh giá và lập KPI dùng mức suy luận medium.

@@ -27,6 +27,19 @@ C. TÀI LIỆU ĐỊNH HƯỚNG NÊN GỬI KÈM (nút "📎 + Thêm ảnh / Word
 - File Word/PDF kế hoạch kinh doanh, chính sách thưởng, danh sách sản phẩm trọng tâm.
 - Tài liệu được giữ trên máy, dùng lại cho mọi nhân viên; bỏ tích để tạm không dùng.
 
+D. HUYỀN LẬP KPI THÁNG (thẻ "🗓️ Huyền lập KPI tháng" hoặc gõ trong Chat)
+1. Huyền lập KPI tháng 1 cho các bạn, tập trung tăng trưởng doanh thu thuần 25% và mở mới nhà thuốc UVS.
+2. Huyền lập KPI tháng 1 cho Khánh Ly, tập trung đối soát kho và công nợ quá hạn.
+3. Huyền lập KPI tháng tới cho cả phòng theo tài liệu mục tiêu từng bộ phận đã gửi.
+4. Huyền lập KPI tháng 2 cho các bạn: đẩy sản phẩm trọng tâm Kids Plus, UVS Silicone, UVS Nailcare; mỗi nhiệm vụ có hạn chót và con số đo được.
+5. Huyền lập KPI tháng 12 cho các bạn: thu hồi công nợ quá hạn, xử lý hàng cận date, chốt số liệu năm.
+Mẫu mục tiêu gõ vào ô "Mục tiêu kinh doanh BGĐ":
+- Doanh thu thuần toàn công ty tháng 1/2027: 18 tỷ (tăng 20%); kênh truyền thống ≥ 60% doanh thu.
+- Mở mới 40 nhà thuốc UVS trong tháng; mỗi NV kinh doanh ≥ 8.
+- Kế toán – kho: không sai sót số liệu, khóa sổ trước ngày 5, công nợ quá hạn > 30 ngày giảm 30%.
+Bảo mật: tính năng lập KPI cần mật khẩu cấp quản lý (mặc định capquanly@2027, đổi trong Cài đặt).
+Lưu ý: Huyền giữ Bảng 2–4 theo mẫu vị trí đã thiết lập, chỉ lập Bảng 1 sao cho tổng Bảng 1–4 = 100 điểm; NV đã có bảng của kỳ sẽ không bị lập trùng.
+
 LƯU Ý
 - Huyền chỉ chấm theo dữ liệu có trong bảng KPI + tài liệu gửi kèm. Ô "đạt chỉ số" / "bằng chứng" càng đầy đủ thì chấm càng sát.
 - Bật "Tự lưu ngay": Huyền chấm xong bấm Lưu lại luôn. Mọi lần chấm đều có ↩ Hoàn tác (thẻ kết quả hoặc mục "Lần chấm gần đây").
