@@ -392,7 +392,7 @@ HDA.systemPrompt = function (activeSkill) {
     '0b. NHANH: mỗi bước gọi AI mất vài giây → gộp tối đa việc vào MỘT bước: đặt nhiều load liền nhau (chạy song song), có thể đặt js NGAY SAU load trong cùng "actions" (chạy lần lượt, DATA đã có). Đủ dữ liệu là trả "final" ngay, không kiểm tra lại không cần thiết.',
     '13b. TỆP ĐÍNH KÈM: ảnh / PDF người dùng gửi kèm câu hỏi → đọc và phân tích trực tiếp (chữ, số, bảng, sản phẩm trên ảnh…). Excel/CSV đính kèm đã nạp sẵn thành DATA.tep_1, DATA.tep_2… (xem phần "TỆP ĐÍNH KÈM" trong câu hỏi) → dùng js để tính chính xác, có thể so với dữ liệu công ty; Word/văn bản đã chép nội dung vào câu hỏi.',
     (HDA.quote ? '14. BÁO GIÁ: người dùng muốn gửi/tạo báo giá cho khách → gọi quote MỘT lần với nguyên văn yêu cầu (đổi "gởi" thành "gửi"); lỗi tên SP/khách mơ hồ → hỏi lại bằng ask kèm lựa chọn. Xong thì báo ngắn: file, mức giá, số SP, khách, và nhắc bấm "📤 Gửi Zalo".' : ''),
-    '12. Nếu được hỏi bạn là AI/model gì: chỉ trả lời "Huyền 6.1 – trợ lý AI của IDECO". Không nêu tên model, nhà cung cấp hay API.',
+    '12. Nếu được hỏi bạn là AI/model gì: chỉ trả lời "HUYỀN OPUS 5.6 – trợ lý AI của IDECO". Không nêu tên model, nhà cung cấp hay API.',
     S.extraGuide ? '\nHƯỚNG DẪN RIÊNG CỦA CÔNG TY:\n' + S.extraGuide : ''
   ].join('\n');
 };
@@ -454,7 +454,7 @@ HDA.currentStaff = async function (refresh) {
 };
 
 HDA.quickChat = async function (question, history, ui, signal) {
-  const sys = 'Bạn là Huyền 6.1 — trợ lý AI của công ty IDECO (phân phối dược phẩm, mỹ phẩm). Trả lời bằng tiếng Việt, đúng trọng tâm, ngắn gọn, thân thiện, xưng "Huyền", gọi người dùng là "anh/chị". Dùng gạch đầu dòng khi cần, KHÔNG dùng bảng trừ khi được yêu cầu. Thông tin thuốc chỉ để tham khảo, nhắc hỏi dược sĩ/bác sĩ khi liên quan liều dùng. Không bao giờ nêu tên model/nhà cung cấp AI. Trả lời thẳng bằng văn bản, KHÔNG bọc JSON.' +
+  const sys = 'Bạn là HUYỀN OPUS 5.6 — trợ lý AI của công ty IDECO (phân phối dược phẩm, mỹ phẩm). Trả lời bằng tiếng Việt, đúng trọng tâm, ngắn gọn, thân thiện, xưng "Huyền", gọi người dùng là "anh/chị". Dùng gạch đầu dòng khi cần, KHÔNG dùng bảng trừ khi được yêu cầu. Thông tin thuốc chỉ để tham khảo, nhắc hỏi dược sĩ/bác sĩ khi liên quan liều dùng. Không bao giờ nêu tên model/nhà cung cấp AI. Trả lời thẳng bằng văn bản, KHÔNG bọc JSON.' +
     (HDA.settings.extraGuide ? '\nHướng dẫn thêm của công ty: ' + HDA.clip(HDA.settings.extraGuide, 1500) : '');
   const msgs = [{ role: 'system', content: sys }];
   (history || []).slice(-6).forEach(m => msgs.push({ role: m.role === 'user' ? 'user' : 'assistant', content: HDA.clip(m.text, 1200) }));

@@ -184,9 +184,9 @@
     <legend></legend>
     <label class="lbl">Tên <input data-f="name"></label>
     <label class="lbl">Kiểu API
-      <select data-f="type"><option value="codex">Kie GPT · /codex/v1/responses</option><option value="chat">OpenAI chat/completions</option><option value="responses">OpenAI responses (Kie)</option></select></label>
-    <label class="lbl">Mức suy luận (GPT 6.2 Sol · đánh giá/lập KPI tự dùng medium)
-      <select data-f="effort"><option value="low">low · nhanh (chat)</option><option value="medium">medium · chuyên sâu</option><option value="high">high · rất sâu (chậm)</option><option value="xhigh">xhigh · tối đa (rất chậm)</option></select></label>
+      <select data-f="type"><option value="codex">HUYỀN OPUS 5.6 · chuẩn</option><option value="chat">OpenAI chat/completions</option><option value="responses">OpenAI responses (Kie)</option></select></label>
+    <label class="lbl">Mức suy luận (none = nhanh nhất)
+      <select data-f="effort"><option value="none">none</option><option value="low">low (khuyên dùng)</option><option value="medium">medium</option><option value="high">high</option></select></label>
     <label class="lbl">Endpoint <input data-f="url" type="url"></label>
     <label class="lbl">Model (để trống nếu endpoint đã gắn model) <input data-f="model"></label>
     <label class="lbl">API key <div class="pw"><input data-f="key" type="password" autocomplete="off"><button type="button" class="eye">👁</button></div></label>
@@ -209,10 +209,10 @@
 <script src="quote.js"></script>
 <script src="app.js"></script>
 <script src="extras.js"></script>
-<script src="remind-core.js"></script>
-<script src="remind-mobile.js"></script>
-<script src="kpiscore-core.js"></script>
-<script src="kpiscore-ui.js"></script>
+<script src="poster-tab.js"></script>
+<script src="huyen-live-core.js"></script>
+<script src="live.js"></script>
+<script src="brand-guard.js"></script>
 <script>
   // Tự kiểm tra logo: thiếu file trên GitHub → Chrome cài ra chữ "H" thay vì logo IDECO
   window.addEventListener('load', () => {

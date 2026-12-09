@@ -267,7 +267,7 @@
     finally { st.busy = false; b.textContent = '📗 Tạo file báo giá Excel'; paintSummary(); }
   }
 
-  /* ---------------- dùng từ CHAT (Huyền 6.1) ---------------- */
+  /* ---------------- dùng từ CHAT (HUYỀN OPUS 5.6) ---------------- */
   /** Gửi chính TỆP người dùng đính kèm (bảng giá Excel/PDF/ảnh) cho khách — không cần mở website. */
   async function sendAttached(text) {
     const files = (HDA.lastAttachments || []).filter(f => f && f.blob);

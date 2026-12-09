@@ -9,43 +9,6 @@
   const pagectlSrc = async () => PAGECTL || (PAGECTL = await (await fetch('pagectl.js', { cache: 'no-cache' })).text());
   const clone = v => { try { return v === undefined ? null : JSON.parse(JSON.stringify(v)); } catch (e) { return v; } };
   const holder = () => document.getElementById('screens');
-  const screenShown = () => document.body.classList.contains('show-screen');
-
-  /* 1.0.14 — Nối website KHÔNG được làm xô lệch ứng dụng:
-   * trang dashboard nằm trong khung ẩn; scrollIntoView()/focus() trong trang trước đây cuộn luôn cả ứng dụng ngoài
-   * (thanh tab + khung chat lúc có lúc không) và bật bàn phím. Vá ngay trong khung: chỉ cuộn bên trong trang đó. */
-  function guardFrame(w) {
-    try {
-      if (!w || w.__hdaGuard) return;
-      const d = w.document, EP = w.Element.prototype, HP = w.HTMLElement.prototype;
-      const origFocus = HP.focus;
-      HP.focus = function (o) { try { return origFocus.call(this, Object.assign({}, o || {}, { preventScroll: true })); } catch (e) { return origFocus.call(this); } };
-      EP.scrollIntoView = function (opt) {
-        try {
-          const center = !opt || typeof opt !== 'object' || opt.block !== 'start';
-          let el = this.parentElement;
-          const r0 = () => this.getBoundingClientRect();
-          while (el && el !== d.body && el !== d.documentElement) {
-            const st = w.getComputedStyle(el);
-            if (/(auto|scroll|overlay)/.test(st.overflowY) && el.scrollHeight > el.clientHeight) {
-              const a = r0(), b = el.getBoundingClientRect();
-              el.scrollTop += (a.top - b.top) - (center ? (el.clientHeight - a.height) / 2 : 0);
-            }
-            el = el.parentElement;
-          }
-          const a = r0();
-          w.scrollTo(w.scrollX, Math.max(0, w.scrollY + a.top - (center ? (w.innerHeight - a.height) / 2 : 0)));
-        } catch (e) {}
-      };
-      w.__hdaGuard = true;
-    } catch (e) {}
-  }
-  /** Sau mỗi thao tác: trả ứng dụng ngoài về đúng chỗ, tắt bàn phím do trang ẩn gây ra. */
-  function settleApp(w) {
-    try { if (!screenShown() && w && w.document.activeElement && w.document.activeElement !== w.document.body) w.document.activeElement.blur(); } catch (e) {}
-    HDA.fixAppScroll && HDA.fixAppScroll();
-  }
-  HDA.guardFrame = guardFrame;
 
   HDA.findTab = async sk => (sk && HDA.frames[sk.id] ? { id: sk.id, status: 'complete', url: sk.url } : null);
   HDA.waitTab = async () => ({ status: 'complete' });
@@ -62,7 +25,6 @@
     f.setAttribute('allow', 'clipboard-read; clipboard-write; microphone');
     HDA.frames[skillId] = f;
     const loaded = new Promise(r => { f.addEventListener('load', r, { once: true }); setTimeout(r, 45000); });
-    f.addEventListener('load', () => { try { guardFrame(f.contentWindow); } catch (e) {} settleApp(); });
     f.src = sk.url;
     holder().appendChild(f);
     await loaded;
@@ -78,11 +40,9 @@
     const w = f.contentWindow;
     for (let attempt = 1; ; attempt++) {
       try {
-        guardFrame(w);
-        if (!w.__HDA__ || w.__HDA__.v !== 14) w.eval(await pagectlSrc());
+        if (!w.__HDA__ || w.__HDA__.v !== 8) w.eval(await pagectlSrc());
         const r = await w.__HDA__[fn].apply(null, args || []);
         const h = holder(); if (h) { h.scrollTop = 0; h.scrollLeft = 0; }
-        settleApp(w);
         return clone(r);
       } catch (e) {
         if (attempt >= 3) return { ok: false, error: String(e && e.message || e) };

@@ -54,7 +54,7 @@
   /* ============================ SLIDE .pptx ============================ */
   async function makePptx(s) {
     await loadScript('pptxgen.bundle.js');
-    const P = new window.PptxGenJS(); P.layout = 'LAYOUT_WIDE'; P.author = 'Huyền 6.1 · IDECO'; P.company = 'IDECO'; P.title = s.title;
+    const P = new window.PptxGenJS(); P.layout = 'LAYOUT_WIDE'; P.author = 'HUYỀN OPUS 5.6 · IDECO'; P.company = 'IDECO'; P.title = s.title;
     const W = 13.33, font = 'Arial';
     const head = (sl, t) => {
       sl.addShape(P.ShapeType.rect, { x: 0, y: 0, w: W, h: 0.9, fill: { color: RED } });
@@ -67,7 +67,7 @@
     c.addShape(P.ShapeType.rect, { x: 0, y: 0, w: W, h: 7.5, fill: { color: RED } });
     c.addShape(P.ShapeType.rect, { x: 0.6, y: 2.2, w: 0.12, h: 2.2, fill: { color: 'FFFFFF' } });
     c.addText(clean(s.title), { x: 0.95, y: 2.1, w: W - 1.8, h: 1.5, fontFace: font, fontSize: 38, bold: true, color: 'FFFFFF', fit: 'shrink' });
-    c.addText(clean(s.subtitle || 'Huyền 6.1 · Trợ lý AI IDECO'), { x: 0.95, y: 3.6, w: W - 1.8, h: 0.8, fontFace: font, fontSize: 18, color: 'FFE4E0' });
+    c.addText(clean(s.subtitle || 'HUYỀN OPUS 5.6 · Trợ lý AI IDECO'), { x: 0.95, y: 3.6, w: W - 1.8, h: 0.8, fontFace: font, fontSize: 18, color: 'FFE4E0' });
     c.addText('IDECO · ' + s.date, { x: 0.95, y: 6.5, w: 6, h: 0.4, fontFace: font, fontSize: 12, color: 'FFFFFF' });
     for (const x of s.sections) {
       const lines = [].concat(textLines(x.text || ''), (x.bullets || []).map(clean));
@@ -133,9 +133,9 @@
       }
       if (x.note) kids.push(new D.Paragraph({ spacing: { after: 100 }, children: [run('Ghi chú: ' + x.note, { italics: true, color: MUTED, size: 20 })] }));
     }
-    kids.push(new D.Paragraph({ spacing: { before: 360 }, children: [run('Tạo bởi Huyền 6.1 · Trợ lý AI IDECO', { color: MUTED, size: 18, italics: true })] }));
+    kids.push(new D.Paragraph({ spacing: { before: 360 }, children: [run('Tạo bởi HUYỀN OPUS 5.6 · Trợ lý AI IDECO', { color: MUTED, size: 18, italics: true })] }));
     const wide = s.landscape || s.sections.some(x => x.table && x.table.columns.length > 6);
-    const doc = new D.Document({ creator: 'Huyền 6.1 · IDECO', title: s.title, styles: { default: { document: { run: { font: 'Arial' } } } },
+    const doc = new D.Document({ creator: 'HUYỀN OPUS 5.6 · IDECO', title: s.title, styles: { default: { document: { run: { font: 'Arial' } } } },
       sections: [{ properties: { page: { size: { orientation: wide ? D.PageOrientation.LANDSCAPE : D.PageOrientation.PORTRAIT }, margin: { top: 1000, bottom: 1000, left: 1000, right: 1000 } } }, children: kids }] });
     return D.Packer.toBlob(doc);
   }
@@ -165,7 +165,7 @@
     const wide = s.landscape || s.sections.some(x => x.table && x.table.columns.length > 5);
     const dd = { pageSize: 'A4', pageOrientation: wide ? 'landscape' : 'portrait', pageMargins: [36, 36, 36, 42], content,
       defaultStyle: { font: 'Roboto', fontSize: 10.5, color: '#1F2937' },
-      footer: (p, n) => ({ columns: [{ text: 'Huyền 6.1 · Trợ lý AI IDECO', color: '#9CA3AF', fontSize: 8 }, { text: p + '/' + n, alignment: 'right', color: '#9CA3AF', fontSize: 8 }], margin: [36, 10, 36, 0] }) };
+      footer: (p, n) => ({ columns: [{ text: 'HUYỀN OPUS 5.6 · Trợ lý AI IDECO', color: '#9CA3AF', fontSize: 8 }, { text: p + '/' + n, alignment: 'right', color: '#9CA3AF', fontSize: 8 }], margin: [36, 10, 36, 0] }) };
     const doc = pm.createPdf(dd);
     const b = doc.getBlob.length ? await new Promise(res => doc.getBlob(res)) : await doc.getBlob();
     return b;
