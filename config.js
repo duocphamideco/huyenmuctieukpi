@@ -49,6 +49,10 @@ const HDA_DATASETS = {
     skill: 'bh', db: 'quetbarcode', path: 'customerManagement/orderAlertDailyV7/{date}', flatten: 'daily',
     desc: 'Nhật ký KH được tick ĐÃ ĐẶT HÀNG theo ngày (ghi nhận 08:00–16:00, Thứ 2–Thứ 7). Mỗi dòng: date, staffName (NV), customerId (mã/tên KH), customerName, at (thời điểm ms). Tham số date "YYYY-MM-DD" (mặc định hôm nay).'
   },
+  orders_staff_roster: {
+    skill: 'bh', db: 'quetbarcode', path: 'customerManagement/staffRoster',
+    desc: 'DANH SÁCH NV CHÍNH THỨC của AI-AGENT HOẠT ĐỘNG BÁN HÀNG (Quản lý đặt hàng › Cài đặt NV / Bộ phận): list [{name, dept}]. Với skill Hoạt động BH / Module 02 / Nhắc KH: CHỈ dùng tên NV trong danh sách này (hiện là Nguyễn Hương và Nguyễn Thị Diệu Ái).'
+  },
   orders_staff_assign: {
     skill: 'bh', db: 'quetbarcode', path: 'customerManagement/staffAssign',
     desc: 'Sổ giao NV phụ trách: _key = mã KH đã chuẩn hóa, staff = NV được giao, at, by.'
@@ -158,9 +162,9 @@ const HDA_DEFAULT_SETTINGS = {
   ],
   ai: {
     routes: [
-      { name: 'HUYỀN OPUS 5.6', type: 'codex', url: 'https://api.kie.ai/codex/v1/responses', model: 'gpt-6-1-terra', effort: 'low', key: HDA_KIE_KEY },
-      { name: 'HUYỀN OPUS 5.6 · dự phòng 1', type: 'chat', url: 'https://api.kie.ai/gemini-3-8-flash-openai/v1/chat/completions', model: '', key: HDA_KIE_KEY },
-      { name: 'HUYỀN OPUS 5.6 · dự phòng 2', type: 'responses', url: 'https://api.kie.ai/openai/v1/responses', model: 'deepseek-v4-1-flash', key: HDA_KIE_KEY }
+      { name: 'Kie · HUYỀN OPUS 5.6', type: 'codex', url: 'https://api.kie.ai/codex/v1/responses', model: 'gpt-6-2-sol', effort: 'low', key: HDA_KIE_KEY },
+      { name: 'Kie · Gemini 3.8 Flash (dự phòng)', type: 'chat', url: 'https://api.kie.ai/gemini-3-8-flash-openai/v1/chat/completions', model: '', key: HDA_KIE_KEY },
+      { name: 'Kie · DeepSeek V4.1 Flash (dự phòng 2)', type: 'responses', url: 'https://api.kie.ai/openai/v1/responses', model: 'deepseek-v4-1-flash', key: HDA_KIE_KEY }
     ],
     maxSteps: 16,
     showSteps: true

@@ -40,10 +40,11 @@ HDA.normalizeSettings = function (raw) {
   HDA_DEFAULT_SETTINGS.skills.forEach(d => { if (!s.skills.find(x => x.id === d.id)) s.skills.push(HDA.clone(d)); });
   s.ai = Object.assign(HDA.clone(HDA_DEFAULT_SETTINGS.ai), s.ai || {});
   if (!Array.isArray(s.ai.routes) || !s.ai.routes.length) s.ai.routes = HDA.clone(HDA_DEFAULT_SETTINGS.ai.routes);
-  // 1.0.12: tên tuyến chỉ hiện HUYỀN OPUS 5.6 (mã model thật giữ nguyên bên trong để kết nối)
-  s.ai.routes.forEach(r => { if (!r || !HDA.MODEL_NAME_RE) return; HDA.MODEL_NAME_RE.lastIndex = 0;
-    if (!r.name || HDA.MODEL_NAME_RE.test(r.name) || /kie|tuyến mới|openai|huyền 6/i.test(r.name)) r.name = HDA.publicName(s.ai.routes.indexOf(r));
-    HDA.MODEL_NAME_RE.lastIndex = 0; });
+  // 2.1.0: nâng GPT 6.1 Terra → HUYỀN OPUS 5.6 cho cài đặt đã lưu (máy & Firebase)
+  s.ai.routes.forEach(r => { if (!r) return;
+    if (/gpt[\s.-]*6[\s.-]*1[\s.-]*terra/i.test(r.model || '')) r.model = 'gpt-6-2-sol';
+    if (r.name) r.name = String(r.name).replace(/GPT[\s-]*6\.[12]\s*(Terra|Sol)/i, 'HUYỀN OPUS 5.6');
+    if (r.type === 'codex' && (!r.effort || r.effort === 'none')) r.effort = 'low'; });
   s.freeChat = Object.assign(HDA.clone(HDA.FREECHAT_DEF), s.freeChat || {});
   return s;
 };
@@ -177,7 +178,7 @@ HDA.callRoute = async function (route, messages, signal, o) {
   const headers = { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + route.key };
   let body;
   if (route.type === 'codex') {
-    // Kie GPT 6.1 Terra: POST /codex/v1/responses (chuẩn OpenAI Responses)
+    // Kie HUYỀN OPUS 5.6: POST /codex/v1/responses (chuẩn OpenAI Responses)
     const sys = messages.filter(m => m.role === 'system').map(m => m.content).join('\n\n');
     const conv = messages.filter(m => m.role !== 'system').map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user',
       content: (m.images && m.images.length) || (m.pdfs && m.pdfs.length)
@@ -185,7 +186,7 @@ HDA.callRoute = async function (route, messages, signal, o) {
         : m.content }));
     const effort = o.effort || route.effort || 'low';
     const stream = !!(o.onDelta && !HDA._noStream[route.url]);
-    const mk = (input, st) => JSON.stringify({ model: route.model || 'gpt-6-1-terra', instructions: sys, input, reasoning: { effort }, stream: !!st });
+    const mk = (input, st) => JSON.stringify({ model: route.model || 'gpt-6-2-sol', instructions: sys, input, reasoning: { effort }, stream: !!st });
     let res = await HDA.fetchTimeout(route.url, { method: 'POST', headers, body: mk(conv, stream) }, T, signal);
     let text = null, raw = '';
     if (res.ok && stream) text = await HDA.readStream(res, o.onDelta);
@@ -220,15 +221,11 @@ HDA.callRoute = async function (route, messages, signal, o) {
 };
 
 /** Tên hiển thị trong khung chat: không lộ tên model. */
-HDA.BRAND = 'HUYỀN OPUS 5.6'; // tên AI duy nhất người dùng thấy — không lộ tên model/nhà cung cấp
-HDA.publicName = function (idx) { return idx === 0 ? HDA.BRAND : HDA.BRAND + ' · dự phòng ' + idx; };
-HDA.MODEL_NAME_RE = /\b(?:chat)?gpt[\s-]*\d+(?:[.\-]\d+)*(?:[\s-]*(?:terra|sol|mini|nano|turbo|pro|codex))?\b|\bgemini(?:[\s-]*\d+(?:[.\-]\d+)*)?(?:[\s-]*(?:flash(?:-lite)?|pro|openai))*\b|\bdeep\s?seek(?:[\s-]*v?\d+(?:[.\-]\d+)*)?(?:[\s-]*(?:flash|chat|reasoner|r1))?\b|\bclaude(?:[\s-]*(?:opus|sonnet|haiku|fable|mythos))?(?:[\s-]*\d+(?:[.\-]\d+)*)?\b|\b(?:qwen|kimi|grok|llama|mistral)(?:[\s-]*[a-z]?\d+(?:[.\-]\d+)*)?\b|\bhuy[eề]n\s*6(?:[.,]\d)?(?!\d)/ig;
+HDA.publicName = function (idx) { return idx === 0 ? 'HUYỀN OPUS 5.6' : 'HUYỀN OPUS 5.6 · dự phòng ' + idx; };
 HDA.sanitize = function (text) {
   let t = String(text || '');
-  (HDA.settings && HDA.settings.ai && HDA.settings.ai.routes || []).forEach((r, i) => { if (r.name && r.name.indexOf(HDA.BRAND) < 0) t = t.split(r.name).join(HDA.publicName(i)); if (r.model) t = t.split(r.model).join(HDA.BRAND); if (r.url) t = t.split(r.url).join('máy chủ Huyền'); });
-  t = t.replace(/https?:\/\/api\.kie\.ai\/[^\s"')]*/ig, 'máy chủ Huyền').replace(HDA.MODEL_NAME_RE, HDA.BRAND).replace(/\b(?:open\s?ai|anthropic|x\.?ai|moonshot(?:\s?ai)?|alibaba\s?cloud|deepmind|google\s?(?:ai|deepmind|gemini)|mistral\s?ai|meta\s?ai)\b/ig, 'IDECO').replace(/\bkie(\.ai)?\s*·\s*/ig, '').replace(/\bkie(\.ai)?\b/ig, 'Huyền');
-  const dup = new RegExp('(' + HDA.BRAND + ')(?:[\\s(·-]*' + HDA.BRAND + '[)\\s]*)+', 'g');
-  return t.replace(dup, '$1');
+  (HDA.settings && HDA.settings.ai && HDA.settings.ai.routes || []).forEach((r, i) => { if (r.name) t = t.split(r.name).join(HDA.publicName(i)); if (r.model) t = t.split(r.model).join('HUYỀN OPUS 5.6'); });
+  return t.replace(/gpt[\s-]*6[.\-]?[12][\s-]*(terra|sol)/ig, 'HUYỀN OPUS 5.6').replace(/gemini[\s-]*[\d.]+[\s-]*flash/ig, 'HUYỀN OPUS 5.6').replace(/deepseek[\s-]*v?[\d.]*[\s-]*(flash)?/ig, 'HUYỀN OPUS 5.6').replace(/kie(\.ai)?\s*·\s*/ig, '');
 };
 const HDA_RETRYABLE = e => e && (e.name === 'TypeError' || /HTTP (429|5\d\d)|Failed to fetch|NetworkError|network|ECONN|quá thời gian|AbortError|rỗng/i.test(String(e.message || e)));
 const HDA_TOO_LONG = e => /HTTP (400|413)|context|too long|maximum|token|quá dài|length/i.test(String(e && e.message || e));
@@ -395,6 +392,8 @@ HDA.loadDataset = async function (name, params, ctx) {
       } catch (e) {}
     }
   }
+  // 1.9.1: ẩn tên không phải NV kinh doanh / đã nghỉ (📨 Nhắc KH → Cài đặt chung → Ẩn khỏi danh sách nhân viên)
+  if (typeof HDA.staffFilter === 'function' && (name === 'staff_official' || name === 'gdkh_staff') && Array.isArray(rows)) rows = rows.filter(r => HDA.staffFilter(r && (r.employeeName || r.name || r.fullName || r.value)));
   const entry = { name, rows, at: Date.now(), source, key: cacheKey };
   HDA.cache.set(name, entry);
   await HDA.sbCall({ cmd: 'set', name, value: rows }, 30000);

@@ -185,8 +185,11 @@
   /** DS NV khai trong AI-AGENT HOẠT ĐỘNG BÁN HÀNG (Module 02: NV phụ trách + sổ giao NV) — chỉ chọn, không gõ. */
   async function fillStaffList() {
     try {
-      const [cus, assign] = await Promise.all([HDA.fbGet('quetbarcode', 'customerManagement/customers'), HDA.fbGet('quetbarcode', 'customerManagement/staffAssign').catch(() => null)]);
-      staffList = RMD.staffList({ customers: RMD.rows(cus), assign: assign || {} }, cfg);
+      // 1.0.25: tên NV CHỈ lấy từ danh sách NV của AI-AGENT HOẠT ĐỘNG BÁN HÀNG (Quản lý đặt hàng) trên Firebase.
+      const [cus, assign, roster] = await Promise.all([HDA.fbGet('quetbarcode', 'customerManagement/customers'), HDA.fbGet('quetbarcode', 'customerManagement/staffAssign').catch(() => null), HDA.fbGet('quetbarcode', 'customerManagement/staffRoster').catch(() => null)]);
+      const names = RMD.rosterNames(roster);
+      if (!names.length) { staffList = []; paintStaff(); $('#rmdMsg').textContent = '⚠️ Chưa đọc được danh sách NV của AI-AGENT HOẠT ĐỘNG BÁN HÀNG (Cài đặt NV / Bộ phận). Bấm ⟳ để tải lại.'; return; }
+      staffList = RMD.staffList({ customers: RMD.rows(cus), assign: assign || {} }, cfg, names);
       paintStaff();
     } catch (e) { paintStaff(); $('#rmdMsg').textContent = '⚠️ Chưa tải được danh sách NV: ' + e.message; }
   }

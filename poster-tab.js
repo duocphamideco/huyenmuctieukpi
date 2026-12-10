@@ -1,5 +1,5 @@
 /* ======================================================================
- * 🖼 TAB POSTER trong HUYỀN KPI MOBILE (1.0.13) — gộp HUYỀN POSTER MARKETING vào điện thoại
+ * 🖼 TAB POSTER trong HUYỀN KPI MOBILE (1.0.25 — gõ lệnh poster ở Chat là tự tạo, tự đăng nhập Huyền Poster) — gộp HUYỀN POSTER MARKETING vào điện thoại
  *  - Mở trang Báo giá & Poster (duocphamideco.github.io/baogia-poster — cùng tên miền) ngay trong ứng dụng,
  *    chạy ĐÚNG bộ não Huyền Poster của extension (poster_agent.js): tạo / duyệt / đăng poster, chiết khấu mới,
  *    làm báo giá, gửi báo giá theo nhóm thuốc / không phải thuốc, gửi poster đã chọn cho khách mới.
@@ -70,9 +70,33 @@
       s.textContent = '@media (max-width:560px){.hd .tt{min-width:0;flex:1}.hd .tt small{display:none}.hd .tt b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}.hd{gap:4px;padding:8px}.hd button{width:30px;height:30px;font-size:14px}.hd .av{width:30px;height:30px}}';
       r.appendChild(s); } catch (_) {}
   }
-  async function agent() { const w = await win(); for (let i = 0; i < 60 && !w.__IDECO_MKT_AGENT; i++) await sleep(250); if (!w.__IDECO_MKT_AGENT) throw new Error('Huyền Poster chưa khởi động được trên trang.'); return w.__IDECO_MKT_AGENT; }
+  async function agent() { const w = await win(); for (let i = 0; i < 60 && !w.__IDECO_MKT_AGENT; i++) await sleep(250); if (!w.__IDECO_MKT_AGENT) throw new Error('Huyền Poster chưa khởi động được trên trang.'); const a = w.__IDECO_MKT_AGENT; await autoLogin(a); return a; }
+  /* 1.0.25 — đã đăng nhập ứng dụng Huyền KPI thì TỰ đăng nhập Huyền Poster (cùng mật khẩu công ty), ghi nhớ 7 ngày → lệnh poster chạy luôn. */
+  async function autoLogin(a) {
+    try {
+      if (!a.state().locked) return;
+      const r = a.header && a.header().getRootNode(); if (!r || !r.getElementById) return;
+      const inp = r.getElementById('lgPass'), go = r.getElementById('lgGo'), rem = r.getElementById('lgRem');
+      if (!inp || !go) return;
+      const tries = [];
+      try { const c = JSON.parse(lsGet(LS_CFG, '{}')) || {}; if (c.login) tries.push(c.login); } catch (_) {}
+      try { if (window.HDA && HDA.settings && HDA.settings.appPassword) tries.push(HDA.settings.appPassword); } catch (_) {}
+      tries.push('congtyideco@2026', 'congtyideco2026');
+      for (const pw of tries.filter((v, i, x) => v && x.indexOf(v) === i)) {
+        inp.value = pw; if (rem) rem.checked = true; go.click();
+        for (let i = 0; i < 25 && a.state().locked; i++) await sleep(200);
+        if (!a.state().locked) { st('✅ Đã tự đăng nhập Huyền Poster.'); return; }
+      }
+      st('🔐 Huyền Poster cần mật khẩu riêng — anh nhập 1 lần ở khung Huyền Poster (tab 🖼 Poster), lần sau tự vào.');
+    } catch (_) {}
+  }
   function show(on) { document.body.classList.toggle('show-poster', on); if (on) { site(); requestAnimationFrame(place); win().then(w => { try { w.__IDECO_MKT_AGENT && w.__IDECO_MKT_AGENT.open(); } catch (_) {} }, () => {}); } }
   document.addEventListener('click', e => { const t = e.target.closest && e.target.closest('.tab'); if (t) show(t.dataset.view === 'poster'); }, true);
+  tab.addEventListener('click', () => { // 1.0.25: tab thêm sau app.js nên tự bật/tắt các khung
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t === tab));
+    document.querySelectorAll('.view').forEach(x => x.classList.toggle('active', x.id === 'view-poster'));
+    document.body.classList.remove('show-screen');
+  });
   window.addEventListener('resize', () => { if (document.body.classList.contains('show-poster')) place(); });
   $('#pstLive').onclick = () => { if (window.HDA && HDA.liveOpen) HDA.liveOpen(); };
   $('#pstChat').onclick = () => agent().then(a => a.open(), e => st('⚠️ ' + e.message));
@@ -179,6 +203,22 @@
       if (s0.running) return { error: 'Huyền Poster đang làm dở việc trước. Anh chờ xong rồi nói tiếp nhé.' };
       ag.run(q); return waitResult(ag, n0, null);
     },
+    /* 1.0.25 — lệnh gõ trong tab Chat: chạy TỰ ĐỘNG tới xong, báo tiến độ dần vào chat. */
+    isChatPosterRequest(q) {
+      if (host.busy()) return true;
+      const f = fold(q);
+      if (/kpi|doanh so|doanh thu|chua dat hang|cong no|danh gia|nhac (kh|khach)|cham kpi/.test(f) && !/poster/.test(f)) return false;
+      return /poster|packshot|ke toa|duyet (va )?dang|dang poster|anh tu do|tao anh (thuoc|san pham)/.test(f);
+    },
+    async chatAsk(q, onProgress, signal) {
+      let ag; try { ag = await agent(); } catch (e) { return { error: e.message }; }
+      const s0 = ag.state();
+      if (s0.locked) { host.open(); return { error: 'Huyền Poster chưa đăng nhập được tự động. Anh mở tab 🖼 Poster, nhập mật khẩu Huyền Poster 1 lần (tích Ghi nhớ) rồi gửi lại lệnh.' }; }
+      const n0 = ag.logCount(), p = ag.pending();
+      if (p) { const v = matchAnswer(q, p.options); if (v == null) return { ask: p.q, options: p.options.map(o => o.label) }; ag.answer(v); return waitResult(ag, n0, p.q, onProgress, signal); }
+      if (s0.running) return { error: 'Huyền Poster đang làm dở việc trước. Anh chờ xong (xem tab 🖼 Poster) rồi gửi tiếp nhé.' };
+      ag.run(q); return waitResult(ag, n0, null, onProgress, signal);
+    },
     busy() { try { const a = frame && frame.contentWindow && frame.contentWindow.__IDECO_MKT_AGENT; return !!(a && (a.pending() || a.state().running)); } catch (_) { return false; } },
     isPosterRequest(q) { const f = fold(q); const posterWords = /poster|ke toa|packshot|nhom thuoc|khong phai thuoc|khach (hang )?moi|(da|dang) chon|duyet (va )?dang|dang poster|anh tu do|bao gia/.test(f); if (!posterWords && /kpi|doanh so|doanh thu|chua dat hang|cong no|danh gia|hoat dong ban hang|nhan vien|cham soc khach/.test(f)) return false; return document.body.classList.contains('show-poster') || /poster|ke toa|packshot|nhom thuoc|khong phai thuoc|khach (hang )?moi|(da|dang) chon|duyet (va )?dang|dang poster|anh tu do/.test(f); }
   };
@@ -195,9 +235,11 @@
     return null;
   }
   const tail = (t, n) => { t = String(t || ''); return t.length > n ? '…' + t.slice(-n) : t; };
-  async function waitResult(ag, n0, prevQ) {
-    const t0 = Date.now(); await sleep(500);
+  async function waitResult(ag, n0, prevQ, onProgress, signal) {
+    const t0 = Date.now(); await sleep(500); let shown = '';
     while (Date.now() - t0 < 25 * 60e3) {
+      if (signal && signal.aborted) return { text: tail(ag.logText(n0), 1500) + '\n(Đã dừng theo dõi trong Chat — Huyền Poster vẫn chạy tiếp ở tab 🖼 Poster.)' };
+      if (onProgress) { const cur = tail(ag.logText(n0), 1200); if (cur && cur !== shown) { shown = cur; try { onProgress(cur); } catch (_) {} } }
       const p = ag.pending();
       if (p && p.q !== prevQ) { const before = ag.logText(n0).replace(p.q, '').trim(); return { ask: (before ? 'Tiến độ: ' + tail(before, 900) + '\n\n' : '') + p.q, options: p.options.map(o => o.label) }; }
       if (!p && !ag.state().running) return { text: ag.logText(n0) || 'Huyền Poster đã làm xong.' };

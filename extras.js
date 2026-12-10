@@ -36,8 +36,7 @@
     }
     paintChips();
   }
-  HDA.attachFiles = files => addFiles(Array.from(files || [])); // 1.0.12: HUYỀN LIVE dùng chung danh sách tệp
-  HDA.pendingFiles = () => pending.slice();
+  HDA.attachFiles = fs => addFiles(Array.from(fs || [])); // 1.0.25: HUYỀN LIVE dùng chung danh sách tệp
   function addFiles(files) {
     for (const f of files) {
       if (pending.length >= MAX_FILES) { alert('Tối đa ' + MAX_FILES + ' tệp mỗi câu hỏi.'); break; }

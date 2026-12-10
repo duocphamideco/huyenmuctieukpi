@@ -1,0 +1,62 @@
+HUONG DAN — KHOA QUYEN DUNG AI (IDECO AI GATE 1.2.0)
+Ap dung: IDECO SUITE 1.3.9 · HUYEN AI FEFO AUTO-AGENT 1.24.0 · HUYEN MOBILE 2.82.0 · HUYEN KPI MOBILE 1.0.14 ·
+         HUYEN CHIEN DICH 1.5.5 · File tong (CAP_NHAT_FILE_TONG)
+Cung 1 mat khau AI / 1 bo key / 1 lich cho TAT CA cac goi tren.
+=====================================================================================
+
+1. CO GI MOI
+- Ban moi: moi tinh nang AI (KIE, Gemini, Gemini Live, DeepSeek, Qwen...) chi chay khi:
+    (a) da nhap dung MAT KHAU AI hien hanh, va
+    (b) dang trong LICH cho phep dung AI (ngay/gio trong tuan, gio Viet Nam), va
+    (c) quan tri khong bam "Tam khoa toan bo AI".
+- API Key duoc MA HOA bang mat khau AI, luu tren Firebase (minhtriet-bb978 / ideco_ai_gate).
+  Mat khau AI nao thi chi mo duoc dung bo key duoc ma hoa bang mat khau do.
+- Ban extension CU (chua co cong khoa) van dung key cu nhu binh thuong cho den khi anh xoa key cu tren kie.ai.
+- Nut "🔐": SUITE (thanh tren cua popup va trang Bang ung dung), FEFO (popup + trang Cai dat),
+  MOBILE (Tuy chon ⋯ -> "Quyen dung AI" / "Quan tri: doi mat khau AI").
+- Mat khau quan tri mac dinh: minhtriet@1973 (doi duoc trong bang Quan tri).
+
+2. GIAI DOAN 1 — CAI BAN MOI, VAN DUNG KEY CU (ban cu chua bi khoa)
+ B1. Cai ban moi cho cac may.
+ B2. 🔐 -> Quan tri -> nhap minhtriet@1973 -> "Tai cau hinh hien tai".
+ B3. Muc 1: dan API Key DANG DUNG (key cu).
+     Muc 2: tick "Chi cho dung AI theo lich", bam mau "Hanh chinh T2–T6" / "T2–T7" / "Ca tuan 24/24"
+            hoac tu ghi tung ngay, vi du 07:30-11:30, 13:00-17:00. O trong = ngay do khoa AI.
+            Ca qua dem ghi duoc, vi du 22:00-02:00. "Ngay khoa AI them": 01/01/2027, 16/02/2027...
+     Muc 3: dat mat khau AI cho nhan vien (bat buoc lan dau).
+     -> "Luu cau hinh AI".
+ B4. Gui mat khau AI cho nhan vien. Moi may nhap 1 lan.
+ - Doi lich, ngay nghi ve sau: chi can Tai cau hinh -> sua -> Luu. KHONG can doi mat khau.
+
+3. GIAI DOAN 2 — KHOA BAN CU, DUNG KEY MOI
+ B1. Vao kie.ai tao API Key MOI.
+ B2. 🔐 -> Quan tri -> Tai cau hinh -> Muc 1: thay key cu bang key MOI.
+     Muc 3: BAT BUOC dat MAT KHAU AI MOI (khac mat khau cu). Khong dat -> he thong khong cho Luu.
+     -> Luu. Key moi chi duoc ma hoa bang mat khau moi: may dung mat khau cu KHONG bao gio nhan duoc key moi,
+        va bi khoa AI trong <= 60 giay.
+ B3. Xoa key cu tren kie.ai -> ban extension cu het dung AI.
+ B4. Chi gui mat khau AI moi cho nhan vien duoc phep.
+
+3b. KHOA VINH VIEN API KEY (nut "⛔ Khoa vinh vien API Key hien tai" — muc 4 bang Quan tri)
+ - Bam 2 lan de xac nhan. Ngay lap tuc moi may (ban moi) dung AI, du co mat khau, du trong gio.
+ - Key da khoa bi ghi vao danh sach den: KHONG BAO GIO nhap lai duoc (dan lai se bi tu choi).
+ - Muon mo lai AI: dan API Key MOI + dat MAT KHAU AI MOI (khac mat khau cu) -> Luu. Thieu 1 trong 2 se khong cho Luu.
+ - Ban extension CU khong biet lenh khoa nay -> van chay bang key cu cho den khi anh XOA key do tren kie.ai / Google.
+   Cong khoa chi lam duoc tren ban moi; chi kie.ai moi vo hieu duoc key that su.
+ - May da tung thay cong khoa ma Firebase bi xoa mat nhanh ideco_ai_gate -> may do tu KHOA AI (khong tha cho key cu chay).
+
+4. NHUNG DIEU CAN TRANH
+ - KHONG nhap key MOI vao o "API Key" cu trong Cai dat cua tung ung dung (Huyen Sales, Zalo-Facebook, Mobile,
+   File tong...). Cac o do luu key DANG CHU tren Firebase -> ban cu va ai mo Firebase cung doc duoc,
+   khong can mat khau. Key moi CHI nhap trong bang 🔐 Quan tri.
+ - Mat khau AI cho nhan vien phai khac mat khau quan tri.
+
+5. GIOI HAN CAN BIET
+ - Lich dung theo dong ho cua may tinh/dien thoai (doi ra gio Viet Nam). Nhan vien chinh sai gio may van lach duoc.
+ - Xoa key cu tren kie.ai se dung AI o MOI cong cu dang dung chung key do (Studio, PHONG THAU, web KPI...).
+   Neu kie.ai cho tao nhieu key: nen dung key RIENG cho 3 goi nay.
+ - Nguoi co mat khau AI va biet mo F12 van thay duoc key luc AI dang chay. Muon giau hoan toan can may chu
+   trung gian (vi du Cloudflare Worker).
+ - Neu Firebase bao khong cho ghi khi Luu: mo quyen ghi nhanh ideco_ai_gate trong Database Rules.
+ - minhtriet@1973 kha de doan -> nen doi mat khau quan tri (o "Doi mat khau quan tri").
+ - Cuoc noi chuyen Live dang chay khong bi ngat giua chung; cuoc goi Live moi se bi chan.

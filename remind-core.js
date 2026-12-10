@@ -214,7 +214,22 @@
   }
   /** Danh sách NV ĐANG KHAI trong AI-AGENT HOẠT ĐỘNG BÁN HÀNG (Module 02 — cột NV phụ trách + sổ giao NV),
    *  kèm số KH — để chọn từ danh sách thả xuống, không phải gõ tay. */
-  RMD.staffList = function (src, cfgRaw) {
+  /** 1.0.25 (điện thoại): danh sách NV CHÍNH THỨC = customerManagement/staffRoster (AI-AGENT HOẠT ĐỘNG BÁN HÀNG ›
+   *  Cài đặt NV / Bộ phận, Module 02 Quản lý đặt hàng). Có roster → CHỈ hiện đúng các tên trong roster. */
+  RMD.rosterNames = function (data) {
+    const ls = data && (data.list != null ? data.list : data);
+    const rows = Array.isArray(ls) ? ls : ls && typeof ls === 'object' ? Object.values(ls) : [];
+    const seen = new Map();
+    rows.forEach(r => { const n = (typeof r === 'string' ? r : String(r && r.name || '')).trim(); const k = RMD.staffBase(n); if (k && !seen.has(k)) seen.set(k, n); });
+    return [...seen.values()];
+  };
+  RMD.staffList = function (src, cfgRaw, roster) {
+    if (Array.isArray(roster) && roster.length) {
+      const custs = withAssign(src);
+      return roster.map(n => ({ name: n, base: RMD.staffBase(n),
+        count: custs.filter(c => c.staff && (RMD.staffBase(c.staff) === RMD.staffBase(n) || RMD.staffMatch(c.staff, n))).length }))
+        .sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+    }
     const hid = RMD.hiddenSet(cfgRaw), m = new Map();
     withAssign(src).forEach(c => {
       const disp = RMD.staffDisplay(c.staff), base = RMD.staffBase(c.staff);

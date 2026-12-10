@@ -105,6 +105,21 @@
     }
     requestAnimationFrame(placeScreens);
   }
+  /* 1.0.14: ứng dụng ngoài không bao giờ được cuộn lệch (thanh tab + khung chat luôn đứng yên).
+   * Bỏ qua khi NV đang gõ trong ô của ứng dụng (iPhone cần đẩy ô nhập lên trên bàn phím). */
+  HDA.fixAppScroll = function () {
+    const ae = document.activeElement;
+    if (ae && /^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName)) return;
+    if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+    [document.documentElement, document.body].forEach(el => { if (el.scrollTop) el.scrollTop = 0; if (el.scrollLeft) el.scrollLeft = 0; });
+    const h = document.getElementById('screens'); if (h && (h.scrollTop || h.scrollLeft)) { h.scrollTop = 0; h.scrollLeft = 0; }
+  };
+  window.addEventListener('scroll', () => requestAnimationFrame(HDA.fixAppScroll), { passive: true });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', () => requestAnimationFrame(() => { placeScreens(); HDA.fixAppScroll(); }));
+  try { new ResizeObserver(() => requestAnimationFrame(placeScreens)).observe(document.querySelector('.top')); } catch (e) {}
+  requestAnimationFrame(placeScreens);
+  // Tab đang chọn luôn nằm trong tầm nhìn khi thanh tab cuộn ngang
+  document.querySelectorAll('.tabs').forEach(n => n.addEventListener('click', e => { const t = e.target.closest('.tab'); if (t) t.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }));
   HDA.onScreensChanged = () => { if (document.body.classList.contains('show-screen')) renderScreens(); else Object.entries(HDA.frames).forEach(([id, f]) => f.classList.toggle('on', id === HDA.currentScreen)); };
   window.addEventListener('resize', () => requestAnimationFrame(placeScreens));
 
@@ -265,7 +280,7 @@
     try {
       const r = await HDA.runAgent(q, prior, state.skill, ui, state.ctl.signal);
       if (!show) box.remove(); else { box.querySelectorAll('div').forEach(x => { if (/suy nghĩ|kết nối lại|rút gọn|Đang chờ/.test(x.textContent)) x.remove(); }); box.querySelectorAll('.now').forEach(x => x.classList.remove('now')); if (!box.children.length) box.remove(); }
-      const meta = HDA.BRAND + ' · ' + Math.round((Date.now() - t0) / 1000) + 's';
+      const meta = 'HUYỀN OPUS 5.6 · ' + Math.round((Date.now() - t0) / 1000) + 's';
       if (r.ask) { dropLive(); addAsk(r, q); state.history.push({ role: 'assistant', text: r.ask, ask: true, options: r.options, q, meta }); return r; }
       const text = HDA.sanitize(r.text);
       dropLive();
@@ -288,11 +303,11 @@
     try { await fn(); }
     finally { state.busy = false; state.ctl = null; $('#sendBtn').disabled = false; $('#stopBtn').hidden = true; saveChat(); refreshDots(); }
   }
-  /* 2.2.0 — 🎙 HUYỀN LIVE: yêu cầu nói bằng giọng đi qua ĐÚNG bộ não Huyền KPI (cùng công cụ, cùng website),
-     hiện trong khung chat như câu hỏi gõ tay; kết quả trả về để Huyền đọc lại bằng giọng nói. */
+  /* 1.0.25 — 🎙 HUYỀN LIVE: lời nói đi qua ĐÚNG bộ não Huyền KPI, hiện trong chat; kết quả trả về để Huyền đọc lại bằng giọng nói. */
   HDA.voiceAsk = async function (q) {
     for (let i = 0; state.busy && i < 900; i++) await new Promise(r => setTimeout(r, 200));
     if (state.busy) return { error: 'Huyền đang bận xử lý việc khác, anh/chị chờ chút rồi nói lại nhé.' };
+    if (HDA.interceptQuestion && HDA.interceptQuestion(q)) return { text: 'Huyền đã mở đúng tab để làm việc này trên màn hình điện thoại.' };
     if (!state.history.length) msgs.innerHTML = '';
     let r = null;
     await withBusy(async () => { r = await runQuestion(q, { display: '⚙️ Huyền thực hiện: ' + q }); });
@@ -302,7 +317,6 @@
   };
   HDA.voiceStop = () => { try { if (state.ctl) state.ctl.abort(); } catch (_) {} };
   HDA.voiceBusy = () => !!state.busy;
-  /* 2.3.0 — lời nói trong cuộc gọi HUYỀN LIVE ghi vào khung chat (màn hình gọi không hiện chữ) */
   HDA.voiceNote = function (role, text) {
     text = String(text || '').trim(); if (!text) return;
     if (!state.history.length) msgs.innerHTML = '';
@@ -310,16 +324,47 @@
     else { const t = HDA.sanitize(text), meta = '🎙 Huyền nói trong cuộc gọi'; addMsg('assistant', t, meta); state.history.push({ role: 'assistant', text: t, meta }); }
     saveChat();
   };
+  /* 1.0.25 — 🖼 lệnh POSTER gõ trong Chat → giao thẳng cho Huyền Poster (tab 🖼 Poster) và TỰ CHẠY tới khi xong. */
+  const PMETA = '🖼 Huyền Poster';
+  async function runPoster(q, display) {
+    const H = window.HuyenPosterHost; if (!H) return;
+    const shown = display || q;
+    addMsg('user', shown); state.history.push({ role: 'user', text: shown });
+    const box = addMsg('bot', '⏳ Huyền Poster đang tự thực hiện… (xem trực tiếp ở tab 🖼 Poster)', PMETA);
+    const view = document.createElement('button'); view.className = 'ghost'; view.textContent = '👁 Xem tab Poster'; view.style.marginTop = '6px';
+    view.onclick = () => H.open(); box.appendChild(view);
+    let r;
+    try { r = await H.chatAsk(q, t => { box.innerHTML = md('⏳ ' + HDA.sanitize(t)) + '<div class="meta">' + esc(PMETA) + ' · đang chạy</div>'; box.appendChild(view); scroll(); }, state.ctl && state.ctl.signal); }
+    catch (e) { r = { error: e.message || String(e) }; }
+    if (r.error) { box.remove(); addMsg('bot', '⚠️ ' + HDA.sanitize(r.error), PMETA, true); state.history.push({ role: 'assistant', text: '⚠️ ' + r.error, meta: PMETA }); return; }
+    if (r.ask) { box.remove(); addPosterAsk(r); state.history.push({ role: 'assistant', text: HDA.sanitize(r.ask), meta: PMETA }); return; }
+    const t = HDA.sanitize(r.text || 'Huyền Poster đã làm xong.');
+    box.innerHTML = md(t) + '<div class="meta">' + esc(PMETA) + '</div>'; box.appendChild(view);
+    state.history.push({ role: 'assistant', text: t, meta: PMETA });
+  }
+  function addPosterAsk(r) {
+    const d = addMsg('bot', HDA.sanitize(r.ask), PMETA + ' · chọn một mục hoặc gõ trả lời');
+    const wrap = document.createElement('div'); wrap.className = 'ask-opts';
+    (r.options || []).forEach(o => {
+      const b = document.createElement('button'); b.className = 'ask-opt'; b.textContent = o;
+      b.addEventListener('click', () => { if (state.busy) return; wrap.querySelectorAll('button').forEach(x => { x.disabled = true; }); b.classList.add('chosen'); withBusy(() => runPoster(o, o)); });
+      wrap.appendChild(b);
+    });
+    d.appendChild(wrap); scroll();
+  }
+  HDA.posterChat = q => withBusy(() => runPoster(q));
   async function send() {
     const q = $('#q').value.trim();
     if (!q || state.busy) return;
+    if (HDA.interceptQuestion && HDA.interceptQuestion(q)) { $('#q').value = ''; return; }   // 📨 Nhắc KH qua Zalo → tab riêng
     if (!state.history.length) msgs.innerHTML = '';
     $('#q').value = '';
+    if (window.HuyenPosterHost && HuyenPosterHost.isChatPosterRequest && HuyenPosterHost.isChatPosterRequest(q)) { await withBusy(() => runPoster(q)); return; }
     await withBusy(() => runQuestion(q));
   }
   /** Huyền hỏi lại: hiện câu hỏi + nút chọn (nhân viên…). */
   function addAsk(r, origQ) {
-    const d = addMsg('bot', HDA.sanitize(r.ask), HDA.BRAND + ' · chọn một mục bên dưới hoặc gõ trả lời');
+    const d = addMsg('bot', HDA.sanitize(r.ask), 'HUYỀN OPUS 5.6 · chọn một mục bên dưới hoặc gõ trả lời');
     const wrap = document.createElement('div'); wrap.className = 'ask-opts';
     const opts = r.options && r.options.length ? r.options : [];
     const people = opts.filter(o => !/tat ca/.test(HDA.norm(o)));

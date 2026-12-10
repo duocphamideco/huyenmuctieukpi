@@ -267,7 +267,7 @@
       st.text = text;
       st.plan = K.plan(r.actions, st.state);
       paintPlan(r);
-      msg(r.aiNote ? '⚠️ ' + esc(r.aiNote) : (r.by === 'ai' ? '✅ Huyền 6.1 đã hiểu góp ý.' : '✅ Huyền đã so khớp hạng mục.'));
+      msg(r.aiNote ? '⚠️ ' + esc(r.aiNote) : (r.by === 'ai' ? '✅ HUYỀN OPUS 5.6 đã hiểu góp ý.' : '✅ Huyền đã so khớp hạng mục.'));
       if (st.plan.length && $('#kpsAuto').checked) await apply();
     } catch (e) { msg('⚠️ ' + esc(e.message || e), 'kps-err'); }
     finally { st.busy = false; $('#kpsGo').disabled = false; }
