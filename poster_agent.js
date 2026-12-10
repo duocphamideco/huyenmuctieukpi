@@ -7,7 +7,7 @@
    Không sửa code trang; chỉ bấm đúng các nút người dùng vẫn bấm và đọc trạng thái để biết bước đã xong. */
 (function () {
   'use strict';
-  var VER = '2.17.0';
+  var VER = '2.17.2';
   var prior = window.__IDECO_MKT_AGENT;
   if (prior && prior.ver === VER) return;
   if (prior) { try { prior.dispose(); } catch (_) {} }
@@ -312,6 +312,8 @@
   root.innerHTML = '<style>' +
     ':host{all:initial}*{box-sizing:border-box;font-family:"Be Vietnam Pro",system-ui,-apple-system,Segoe UI,Roboto,sans-serif}' +
     '.wrap{position:fixed;right:18px;bottom:28px;z-index:2147483600;display:flex;flex-direction:column;align-items:flex-end}' +
+    '.wrap.mob .hd{flex-wrap:wrap;row-gap:8px;padding-top:calc(10px + env(safe-area-inset-top,0px));cursor:default}.wrap.mob .tt{flex:1 1 calc(100% - 52px)}.wrap.mob .tt b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:15px}.wrap.mob .tt small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}.wrap.mob .hd .ib{flex:1 1 0;min-width:36px;height:40px;font-size:18px}' +
+    '.wrap.full.mob{inset:0 !important}.wrap.full.mob .pn{border-radius:0;border:0;padding-bottom:env(safe-area-inset-bottom,0px)}' +
     '.wrap.full{inset:10px !important;width:auto !important;height:auto !important}' +
     '.bub{width:60px;height:60px;border-radius:18px;border:0;cursor:pointer;background:linear-gradient(160deg,#e11d48,#ea580c);color:#fff;font:900 30px/1 system-ui;box-shadow:0 10px 28px rgba(225,29,72,.45);display:none;position:relative}' +
     '.bub small{position:absolute;right:-6px;top:-6px;background:#0f172a;color:#fff;font-size:10px;font-weight:700;border-radius:999px;padding:2px 6px}' +
@@ -594,12 +596,13 @@
 
   /* Thu nhỏ / mở rộng / ẩn / kéo di chuyển */
   var wrap = $('wrap');
-  function showPanel() { wrap.style.display = 'flex'; $('pn').style.display = 'flex'; $('bub').style.display = 'none'; clampPos(); }
-  function showBubble() { wrap.style.display = 'flex'; $('pn').style.display = 'none'; $('bub').style.display = 'block'; clampPos(); }
+  var HOST_MOBILE = document.documentElement.getAttribute('data-ideco-mkt-owner') === 'huyenkpi-mobile' || !!window.__HUYEN_MKT_MOBILE_SHIM, MOB_SMALL = false;
+function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full', 'mob'); try { $('bFull').textContent = '⤡'; } catch (_) {} } wrap.style.display = 'flex'; $('pn').style.display = 'flex'; $('bub').style.display = 'none'; clampPos(); }
+  function showBubble() { if (HOST_MOBILE) wrap.classList.remove('full', 'mob'); wrap.style.display = 'flex'; $('pn').style.display = 'none'; $('bub').style.display = 'block'; clampPos(); }
   $('bMin').onclick = function () { wrap.classList.remove('full'); showBubble(); };
   $('bub').onclick = function () { if (bubMoved) { bubMoved = false; return; } showPanel(); $('tx').focus(); };
   $('bX').onclick = function () { wrap.classList.remove('full'); wrap.style.display = 'none'; };
-  $('bFull').onclick = function () { var f = wrap.classList.toggle('full'); $('bFull').textContent = f ? '⤡' : '⤢'; $('bFull').title = f ? 'Thu về khung nhỏ' : 'Mở rộng toàn màn hình'; if (!f) clampPos(); scroll(); };
+  $('bFull').onclick = function () { var f = wrap.classList.toggle('full'); MOB_SMALL = !f; wrap.classList.toggle('mob', HOST_MOBILE); $('bFull').textContent = f ? '⤡' : '⤢'; $('bFull').title = f ? 'Thu về khung nhỏ' : 'Mở rộng toàn màn hình'; if (!f) clampPos(); scroll(); };
   function applyPos(p) {
     if (!p) { wrap.style.left = wrap.style.top = ''; wrap.style.right = '18px'; wrap.style.bottom = '28px'; return; }
     wrap.style.right = wrap.style.bottom = 'auto'; wrap.style.left = p.x + 'px'; wrap.style.top = p.y + 'px';
@@ -1196,7 +1199,8 @@
     } catch (e) { msg.innerHTML = '<span style="color:#dc2626">❌ ' + esc(e.message || e) + '</span>'; }
     b.disabled = false; b.textContent = '💾 Lưu Firebase (bổ sung)';
   };
-  function setFull(on) { wrap.classList.toggle('full', !!on); $('bFull').textContent = on ? '⤡' : '⤢'; $('bFull').title = on ? 'Thu về khung nhỏ' : 'Mở rộng toàn màn hình'; if (!on) clampPos(); }
+  /* 2.17.2 — trong Huyền KPI Mobile: khung chat / chọn poster / khách hàng LUÔN mở toàn màn hình; chỉ thu nhỏ khi anh bấm ⤡ hoặc nút thu nhỏ. */
+  function setFull(on) { if (HOST_MOBILE && !MOB_SMALL) on = true; wrap.classList.toggle('full', !!on); wrap.classList.toggle('mob', HOST_MOBILE); $('bFull').textContent = on ? '⤡' : '⤢'; $('bFull').title = on ? 'Thu về khung nhỏ' : 'Mở rộng toàn màn hình'; if (!on) clampPos(); }
   function closeKH() { $('kh').classList.remove('show'); if (!KH.wasFull) setFull(false); xStopTimer(); }
   function openKH() {
     $('cfg').classList.remove('show'); $('sp').classList.remove('show');
@@ -1288,6 +1292,27 @@
   }
   $('bSP').onclick = function () { if ($('sp').classList.contains('show')) closeSP(); else openSP(); };
   $('spClose').onclick = closeSP;
+  /* 2.17.1 — bấm ĐÚNG nút khung "N Ảnh" trên tab TẠO BÁO GIÁ: khớp theo SỐ (không phụ thuộc chữ hoa/thường, dấu, biểu tượng),
+     rồi kiểm tra nút đã sáng; chưa sáng thì bấm lại. */
+  async function setQuoteFrame(n) {
+    var btns = Array.prototype.slice.call(P.querySelectorAll('#quotation .mode-btn'));
+    if (!btns.length) btns = Array.prototype.slice.call(P.querySelectorAll('#quotation button')).filter(function (b) { return /\d\s*(anh|hinh)\b/.test(fold(b.textContent || '')); });
+    function num(b) {
+      var m = fold(b.textContent || '').match(/(\d+)\s*(anh|hinh|poster)?/);
+      if (m) return +m[1];
+      m = ((b.getAttribute('onclick') || '') + ' ' + (b.getAttribute('data-mode') || '') + ' ' + (b.getAttribute('data-count') || '')).match(/(\d+)/);
+      return m ? +m[1] : null;
+    }
+    var mb = btns.find(function (b) { return num(b) === n; });
+    if (!mb) return { ok: false, why: 'không thấy nút "' + n + ' Ảnh"' + (btns.length ? ' (trang có: ' + btns.map(function (b) { return b.textContent.trim(); }).join(', ') + ')' : '') };
+    var hasActive = btns.some(function (b) { return b.classList.contains('active'); });
+    var on = function () { return mb.classList.contains('active') || mb.getAttribute('aria-pressed') === 'true'; };
+    for (var t = 0; t < 3 && !on(); t++) {
+      await click(mb, n + ' Ảnh');
+      for (var i = 0; i < 15 && !on(); i++) await sleep(100);
+    }
+    return { ok: on() || !hasActive, why: on() || !hasActive ? '' : 'đã bấm "' + mb.textContent.trim() + '" nhưng khung chưa đổi' };
+  }
   function quoteFrame(n) { return [1, 2, 4, 6, 8].find(function (x) { return x >= n; }) || 8; }
   /* v2.6.6: nút một chạm ngay ở DANH MỤC SẢN PHẨM của website.
      Không thay đổi code gốc của trang: bar được chèn trước gallery, và chỉ đọc selectedImages.
@@ -3282,9 +3307,10 @@
     var s2 = step('Mở TẠO BÁO GIÁ · chọn số ảnh, khổ ảnh');
     await click($p('#btn-quotation'), 'TẠO BÁO GIÁ');
     var allowed = [1, 2, 4, 6, 8];
-    n = q.count && allowed.indexOf(q.count) >= 0 ? q.count : allowed.find(function (x) { return x >= sel.length; }) || 8;
-    var mb = Array.prototype.find.call(P.querySelectorAll('#quotation .mode-btn'), function (b) { return b.textContent.trim() === n + ' Ảnh'; });
-    if (mb && (!reuse || q.count || !mb.classList.contains('active'))) await click(mb, n + ' Ảnh');
+    // 2.17.1: khung LUÔN theo số poster đã chọn (1→1 · 2→2 · 3–4→4 · 5–6→6 · 7–8→8); chỉ dùng số anh gõ khi đủ chỗ cho mọi poster.
+    n = q.count && allowed.indexOf(q.count) >= 0 && q.count >= sel.length ? q.count : quoteFrame(sel.length);
+    var fr = await setQuoteFrame(n);
+    if (!fr.ok) { s2.fail(fr.why); throw new Error('Chưa chọn được khung ' + n + ' ảnh trên tab TẠO BÁO GIÁ (' + fr.why + '). Huyền dừng để không gửi báo giá sai khung.'); }
     if (q.ratio) { var rb = Array.prototype.find.call(P.querySelectorAll('#quotation .ratio-btn'), function (b) { return (b.getAttribute('onclick') || '').indexOf(q.ratio) >= 0; }); if (rb) await click(rb, 'khổ ảnh'); }
     s2.ok(n + ' ảnh' + (q.ratio ? ' · khổ ' + ({ '3/4': 'Dọc', '1/1': 'Vuông', '4/3': 'Ngang' })[q.ratio] : ''));
     var cust = PRESET_TARGETS && PRESET_TARGETS.length ? PRESET_TARGETS[0].ten : await chooseCustomer(q.customer, q.custCands);

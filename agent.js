@@ -88,7 +88,7 @@ HDA.ensureSkillTab = async function (skillId, opts) {
   return { tab, info, sk };
 };
 
-HDA.openModule = async function (skillId, moduleId, opts) {
+HDA.openModule = async function (skillId, moduleId) {
   const { tab, sk } = await HDA.ensureSkillTab(skillId);
   const mods = HDA_MODULES[skillId] || [];
   let mod = null;
@@ -131,8 +131,7 @@ HDA.openModule = async function (skillId, moduleId, opts) {
     note = c && c.clicked && c.clicked.length ? 'Đã tự bấm: ' + c.clicked.join(', ') : 'Không thấy nút nạp số liệu';
   }
   if (mod.id === 'orders') {
-    // 1.0.26: chưa khai "Tên NV làm việc" → dùng NV đang cần lọc để Module 02 hiện bảng
-    const st = await HDA.page(tab.id, 'ordersEnsureStaff', [sk.workingStaff || (opts && opts.staff) || '']);
+    const st = await HDA.page(tab.id, 'ordersEnsureStaff', [sk.workingStaff || '']);
     if (st && !st.ok) note = st.error; else if (st && st.staff) note = 'NV làm việc: ' + st.staff;
     // đợi bảng KH nạp dữ liệu
     for (let i = 0; i < 20; i++) { const d = await HDA.page(tab.id, 'ordersData'); if (d && d.ok) break; await HDA.sleep(400); }
@@ -162,7 +161,7 @@ HDA.tools = {
     return HDA.page(tab.id, 'fill', [a.target, a.value, !!a.enter, a.scope]);
   },
   async orders_filter_staff(a) {
-    const o = await HDA.openModule('bh', 'orders', { staff: a.staff });
+    const o = await HDA.openModule('bh', 'orders');
     return Object.assign(await HDA.page(o.tabId, 'ordersFilterStaff', [a.staff || '']), { module: o.module });
   },
   async orders_show(a) {
@@ -569,7 +568,6 @@ HDA.stepLabel = function (name, a) {
     case 'load': return '📥 Nạp dữ liệu ' + a.dataset + (a.date ? ' (' + a.date + ')' : '');
     case 'js': return '🧮 Phân tích dữ liệu';
     case 'excel': return '📗 Xuất Excel ' + (a.filename || '');
-    case 'orders_pending': return '🔎 Lọc KH chưa đặt hàng: ' + (a.staff || '') + (a.date ? ' · ' + a.date : ' · cả kỳ') + (a.kind ? ' · ' + a.kind : '');
     case 'orders_filter_staff': return '🔎 Lọc NV phụ trách: ' + (a.staff || '(bỏ lọc)');
     case 'orders_show': return '🎯 Hiện danh sách KH trên màn hình' + (a.label ? ': ' + a.label : '');
     case 'read': return '👀 Đọc màn hình';

@@ -1,16 +1,7 @@
-# HUYỀN QUẢN LÝ KPI - KHÁCH HÀNG · bản điện thoại (v1.0.26)
+# HUYỀN QUẢN LÝ KPI - KHÁCH HÀNG · bản điện thoại (v1.0.25)
 
 Ứng dụng web cài lên màn hình chính (PWA), chạy trên **Chrome Android** và **Safari iPhone/iPad**.
 Dùng chung lõi với bản máy tính (Huyền KPI 1.5.0 trong IDECO SUITE).
-
-## Mới ở 2.4.0 (IDECO SUITE 1.4.0) · Mobile 1.0.26
-- 📨 **Nhắc KH — luôn DUYỆT trước khi gửi Zalo.** Nút "📋 Lập danh sách để duyệt gửi" (thay "▶ Gửi ngay"): Huyền lọc KH của NV chưa đặt hàng theo 3 nhóm ưu tiên (1️⃣ không có đơn · 2️⃣ không lấy lại SP · 3️⃣ đơn giảm), hiện bảng duyệt: tích/bỏ tích từng KH hoặc cả nhóm, lọc 💊 KH làm thuốc / 🧴 không thuốc, tìm tên/SĐT, bấm tên KH để xem thông tin và SỬA TIN. Chỉ khi bấm "✅ Duyệt & gửi Zalo" Huyền mới mở Zalo. KH bị ẩn bởi bộ lọc thì không gửi.
-- 💊 **Thông tin thuốc / không thuốc** lấy từ AI-AGENT HOẠT ĐỘNG BH: Module 02 (danh mục thuốc, đã đặt thuốc / đã đặt non) + cột "Thuốc?" của Module 05 (thuốc và SP không thuốc KH đã lấy kỳ trước). KH làm thuốc đã đặt hàng non nhưng CHƯA đặt thuốc tháng này → vào nhóm 2️⃣ với ghi chú riêng. Mẫu tin có thêm ô chèn [thuốc] · [danh mục thuốc] · [loại khách].
-- ✋ Chế độ tới lịch mặc định chuyển sang "Chờ tôi duyệt" (1 lần). Muốn tự gửi như cũ thì chọn lại "⚡ Tự gửi luôn".
-- 👤 Danh sách NV lấy từ danh sách NV chính thức của AI-AGENT HOẠT ĐỘNG BÁN HÀNG (staffRoster) — giống bản điện thoại.
-- 🔎 **Lọc KH chưa đặt hàng (chat + HUYỀN LIVE):** "lọc KH của Hương chưa đặt hàng hôm qua", "… hôm nay", "… ngày 8/12", "KH nhóm thuốc của chị Ái chưa đặt tháng này, xuất Excel". Huyền đọc thẳng dữ liệu (sổ đã đặt theo ngày + Module 02), TỰ mở Module 02, chọn NV, lọc đúng danh sách trên màn hình rồi báo cáo: số đã đặt / chưa đặt, KH làm thuốc, danh sách ưu tiên. Không nêu tên NV → Huyền hỏi lại kèm nút chọn. Sửa lỗi cũ: Module 02 chưa chọn "NV làm việc" nên bảng trống, Huyền không lọc được.
-- 🎙 **HUYỀN LIVE như nhân viên thật:** nghe việc → tự thao tác trên máy → báo cáo bằng lời; việc lâu Huyền nói ngắn mình đang làm tới đâu; "nhắc KH chưa đặt của Hương qua Zalo" → Huyền lập danh sách chờ duyệt và đọc tóm tắt, KHÔNG tự gửi.
-- 🎙 **Chuyên viên ảo:** một giọng nữ miền Nam dịu dàng cố định; bấm 🎙 LIVE là vào cuộc gọi ngay; việc lâu Huyền chủ động xin chờ và nói đang làm gì; tab 🖼 Poster: Huyền hỏi sản phẩm, chiết khấu, kiểu poster, chờ duyệt hay đăng rồi tự tạo; gửi khách thì hỏi gửi gì, cho ai và xác nhận trước.
 
 ## 1. Đưa lên GitHub Pages (làm 1 lần)
 1. Trên GitHub tài khoản **duocphamideco**, tạo kho mới tên **`huyenkpi`** (Public).
@@ -103,6 +94,8 @@ Biểu tượng logo IDECO xuất hiện trên màn hình chính, mở ra toàn 
 ## 3q. Bản 1.0.25 — gộp đủ chức năng + Poster tự chạy + HUYỀN LIVE + khóa AI
 - Lấy bản 1.0.24 làm gốc (giữ nguyên **📨 Nhắc KH đặt hàng qua Zalo** và **⭐ Chấm KPI**), gộp lại **🖼 Poster** và **🎙 HUYỀN LIVE**.
 - **Poster tự tạo**: gõ lệnh trong tab Chat, ví dụ *"Tạo poster UVS Oral Gel kê toa, packshot 3D"* → Huyền chuyển thẳng cho Huyền Poster, tự đăng nhập Huyền Poster (cùng mật khẩu công ty), tự chạy tới xong và báo tiến độ ngay trong chat. Huyền Poster hỏi lại thì hiện nút chọn. Bấm **👁 Xem tab Poster** để xem trực tiếp.
+- **Khung báo giá theo số poster**: chọn 1 poster → khung 1 ảnh; 2 → 2; 3–4 → 4; 5–6 → 6; 7–8 → 8 (Huyền Poster 2.17.1 tự chọn đúng nút "N Ảnh" rồi kiểm tra; không đổi được thì dừng, không gửi sai).
+- **Khung Huyền Poster toàn màn hình** (tab 🖼 Poster): chat, 💊 chọn poster, 👥 khách hàng / gửi Zalo luôn mở full màn hình điện thoại; bấm ⤡ hoặc — để thu nhỏ, bấm nút M để mở lại.
 - **🎙 LIVE** (nút cạnh 📋 Mẫu lệnh): trò chuyện bằng GIỌNG NÓI 2 chiều — bấm ▶ Bắt đầu, cho phép micro. Nút 🎤 chỉ là đọc chính tả thành chữ (trả lời bằng văn bản).
 - **Nhân viên**: tab 📨 Nhắc và skill Hoạt động BH chỉ lấy tên NV từ danh sách của AI-AGENT HOẠT ĐỘNG BÁN HÀNG (Firebase `customerManagement/staffRoster`, Quản lý đặt hàng › Cài đặt NV / Bộ phận) — hiện là Nguyễn Hương và Nguyễn Thị Diệu Ái. Thêm/bớt NV ở đó, điện thoại tự cập nhật (bấm ⟳).
 - **🔐 Quyền dùng AI** (⚙️ Cài đặt): cổng khóa AI chung của IDECO (mật khẩu AI, lịch, khóa vĩnh viễn API Key).

@@ -198,7 +198,7 @@
       let ag; try { ag = await agent(); } catch (e) { return { error: e.message }; }
       const s0 = ag.state();
       if (s0.locked) { host.open(); return { error: 'Huyền Poster đang khoá. Anh mở tab 🖼 Poster, nhập mật khẩu Huyền Poster một lần rồi nói lại.' }; }
-      const n0 = ag.logCount(), p = ag.pending(); host._n0 = n0;
+      const n0 = ag.logCount(), p = ag.pending();
       if (p) { const v = matchAnswer(q, p.options); if (v == null) return { ask: p.q, options: p.options.map(o => o.label) }; ag.answer(v); return waitResult(ag, n0, p.q); }
       if (s0.running) return { error: 'Huyền Poster đang làm dở việc trước. Anh chờ xong rồi nói tiếp nhé.' };
       ag.run(q); return waitResult(ag, n0, null);
@@ -219,8 +219,6 @@
       if (s0.running) return { error: 'Huyền Poster đang làm dở việc trước. Anh chờ xong (xem tab 🖼 Poster) rồi gửi tiếp nhé.' };
       ag.run(q); return waitResult(ag, n0, null, onProgress, signal);
     },
-    /** 1.0.26: dòng tiến độ mới nhất của Huyền Poster cho HUYỀN LIVE nói "Huyền đang …". */
-    progress() { try { const a = frame && frame.contentWindow && frame.contentWindow.__IDECO_MKT_AGENT; if (!a || !a.state().running) return ''; const L = String(a.logText(host._n0 || 0) || '').split(/\n+/).map(x => x.trim()).filter(Boolean); return L.length ? L[L.length - 1].slice(0, 140) : 'đang làm poster'; } catch (_) { return ''; } },
     busy() { try { const a = frame && frame.contentWindow && frame.contentWindow.__IDECO_MKT_AGENT; return !!(a && (a.pending() || a.state().running)); } catch (_) { return false; } },
     isPosterRequest(q) { const f = fold(q); const posterWords = /poster|ke toa|packshot|nhom thuoc|khong phai thuoc|khach (hang )?moi|(da|dang) chon|duyet (va )?dang|dang poster|anh tu do|bao gia/.test(f); if (!posterWords && /kpi|doanh so|doanh thu|chua dat hang|cong no|danh gia|hoat dong ban hang|nhan vien|cham soc khach/.test(f)) return false; return document.body.classList.contains('show-poster') || /poster|ke toa|packshot|nhom thuoc|khong phai thuoc|khach (hang )?moi|(da|dang) chon|duyet (va )?dang|dang poster|anh tu do/.test(f); }
   };
