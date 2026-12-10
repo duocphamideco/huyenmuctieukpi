@@ -31,7 +31,7 @@
       <div class="row"><select id="rmdStaff"><option value="">⏳ Đang tải danh sách nhân viên…</option></select><button id="rmdStaffReload" class="ghost" title="Tải lại">🔄</button></div></label>
     <div class="row wrap">
       <button id="rmdPreviewBtn" class="ghost">👀 Lọc KH cần nhắc</button>
-      <button id="rmdWalkBtn" class="primary" disabled>▶ Gửi lần lượt</button>
+      <button id="rmdWalkBtn" class="primary" disabled>▶ Gửi lần lượt KH đã chọn</button>
     </div>
     <p id="rmdMsg" class="muted"></p>
     <p class="rmd-sched">🗓️ Tự gửi ngầm theo lịch chạy trên <b>máy tính</b> (IDECO SUITE + Zalo Web). Lịch: <span id="rmdSched">…</span></p>
@@ -40,9 +40,13 @@
   <div class="card rmd-walk" id="rmdWalk" hidden></div>
 
   <div class="card" id="rmdPrevCard" hidden>
-    <h3>👥 Danh sách cần nhắc</h3>
+    <h3>👥 Danh sách KH chưa đặt hàng — xem trước khi gửi</h3>
     <p class="muted" id="rmdStats"></p>
     <div id="rmdWarn"></div>
+    <div class="row wrap rmd-apbar"><label class="chk"><input type="checkbox" id="rmdPickAll" checked> Chọn tất cả</label>
+      <span class="rmd-kf" id="rmdKind"><button type="button" data-k="" class="on">Tất cả</button><button type="button" data-k="thuoc">💊 Làm thuốc</button><button type="button" data-k="non">🧴 Không thuốc</button></span>
+      <input type="search" id="rmdSearch" placeholder="🔎 Tìm KH / SĐT"></div>
+    <p class="muted">Bấm tên KH để xem thông tin thuốc / sản phẩm và <b>sửa tin</b>. Bỏ tích KH không muốn nhắc. Huyền chỉ mở Zalo khi bạn bấm <b>▶ Gửi lần lượt</b> hoặc 💬 trên từng KH.</p>
     <div id="rmdList"></div>
   </div>
 
@@ -369,27 +373,55 @@
       paint();
     } catch (e) { $('#rmdMsg').textContent = '⚠️ ' + e.message; }
   }
+  let kindF = '';
+  const money = n => (Number(n) || 0).toLocaleString('vi-VN') + ' đ';
+  const kindBadge = t => '<span class="rmd-kind k-' + esc(t.kind || 'non') + '">' + esc(RMD.kindLabel(t.kind)) + '</span>';
+  function detailHtml(t) {
+    const L = ['<b>Loại KH:</b> ' + esc(RMD.kindLabel(t.kind)) + (t.area ? ' · ' + esc(t.area) : '') + ' · ' + esc(t.phone)];
+    if (t.kind && t.kind !== 'non') {
+      L.push('<b>💊 Danh mục thuốc:</b> ' + (t.medCat ? esc(t.medCat) : '<span class="muted">(Module 02 chưa ghi)</span>'));
+      L.push('<b>💊 Thuốc kỳ trước:</b> ' + (t.drugProducts && t.drugProducts.length ? esc(t.drugProducts.join(', ')) : '<span class="muted">(chưa có dữ liệu)</span>') + (t.prevDrug ? ' · ' + money(t.prevDrug) : ''));
+    }
+    if (t.kind !== 'thuoc' && t.nonProducts && t.nonProducts.length) L.push('<b>🧴 SP không thuốc kỳ trước:</b> ' + esc(t.nonProducts.join(', ')));
+    if ((!t.drugProducts || !t.drugProducts.length) && (!t.nonProducts || !t.nonProducts.length) && t.products && t.products.length) L.push('<b>SP kỳ trước:</b> ' + esc(t.products.join(', ')));
+    L.push('<b>Tháng này:</b> ' + (t.orderedMed && t.orderedNon ? 'đã đặt thuốc + không thuốc' : t.orderedMed ? 'đã đặt thuốc' : t.orderedNon ? 'đã đặt hàng không thuốc' + (t.kind !== 'non' ? ', <b>chưa đặt thuốc</b>' : '') : '<b>chưa đặt hàng</b>') + (t.prevAmount ? ' · kỳ trước ' + money(t.prevAmount) : ''));
+    return '<div class="rmd-det">' + L.join('<br>') + '</div>';
+  }
+  const visibleT = t => { const q = RMD.norm(($('#rmdSearch') || {}).value || ''); return (!kindF || (kindF === 'thuoc' ? t.kind !== 'non' : t.kind !== 'thuoc')) && (!q || RMD.norm(t.name + ' ' + t.phone + ' ' + (t.contact || '') + ' ' + (t.medCat || '')).includes(q)); };
+  /** KH sẽ nhắc: được tích + đang hiện theo bộ lọc + chưa gửi/bỏ qua. */
+  const queue = () => list ? list.targets.filter(t => t.pick !== false && !t.state && visibleT(t)) : [];
+  function counts() {
+    const left = queue().length;
+    $('#rmdWalkBtn').disabled = !left;
+    $('#rmdWalkBtn').textContent = left ? '▶ Gửi lần lượt ' + left + ' KH đã chọn' : (list && list.targets.some(t => !t.state) ? 'Chưa chọn KH nào' : '✅ Đã xong');
+  }
   function paint() {
     const r = list; if (!r) return;
     $('#rmdPrevCard').hidden = false;
     const left = r.targets.filter(t => !t.state).length;
-    $('#rmdWalkBtn').disabled = !left;
-    $('#rmdWalkBtn').textContent = left ? '▶ Gửi lần lượt (' + left + ' KH)' : '✅ Đã xong';
-    $('#rmdStats').innerHTML = '<b>' + esc(r.staff) + '</b>: ' + r.stats.mine + ' KH · đã đặt ' + r.stats.ordered + ' · cần nhắc <b>' + r.targets.length + '</b> (' + RMD.GROUPS.map(x => x.icon + ' ' + r.targets.filter(t => t.group === x.g).length).join(' · ') + ') · còn <b>' + left + '</b> · bỏ qua ' + r.skipped.length;
+    const nT = r.targets.filter(t => t.kind && t.kind !== 'non').length;
+    $('#rmdStats').innerHTML = '<b>' + esc(r.staff) + '</b>: ' + r.stats.mine + ' KH · đã đặt ' + r.stats.ordered + ' · cần nhắc <b>' + r.targets.length + '</b> (' + RMD.GROUPS.map(x => x.icon + ' ' + r.targets.filter(t => t.group === x.g).length).join(' · ') + ') · 💊 làm thuốc ' + nT + ' · còn <b>' + left + '</b> · bỏ qua ' + r.skipped.length;
     $('#rmdWarn').innerHTML = (r.warnings || []).map(w => '<p class="rmd-warn">' + esc(w) + '</p>').join('');
-    const item = (t, i) => '<details class="rmd-item' + (t.state ? ' done' : '') + '"><summary>' + (t.state === 'ok' ? '✅ ' : t.state === 'skip' ? '⏭ ' : '') + '<span class="rmd-g g' + t.group + '">' + RMD.gNo(t.group) + '</span> <b>' + esc(t.name) + '</b> · ' + esc(t.contact || '—') +
-      (t.note ? ' <span class="rmd-note2">' + esc(t.note) + '</span>' : '') + (t.files && t.files.length ? ' <span class="rmd-fn">📎 ' + t.files.length + '</span>' : '') + '</summary><div class="rmd-msg">' + esc(t.msg) + '</div>' +
+    const item = (t, i) => '<details class="rmd-item' + (t.state ? ' done' : '') + '"' + (visibleT(t) ? '' : ' hidden') + '><summary>' + (t.state ? '' : '<input type="checkbox" class="rmd-pick" data-i="' + i + '"' + (t.pick !== false ? ' checked' : '') + ' onclick="event.stopPropagation()"> ') + (t.state === 'ok' ? '✅ ' : t.state === 'skip' ? '⏭ ' : '') + '<span class="rmd-g g' + t.group + '">' + RMD.gNo(t.group) + '</span> ' + kindBadge(t) + ' <b>' + esc(t.name) + '</b> · ' + esc(t.contact || '—') +
+      (t.note ? ' <span class="rmd-note2">' + esc(t.note) + '</span>' : '') + (t.kind !== 'non' && t.medCat ? ' <span class="muted">· 💊 ' + esc(t.medCat) + '</span>' : '') + (t.files && t.files.length ? ' <span class="rmd-fn">📎 ' + t.files.length + '</span>' : '') + '</summary>' + detailHtml(t) +
+      '<label class="lbl">✍️ Tin sẽ gửi (sửa được)<textarea class="rmd-apmsg" data-i="' + i + '" rows="4">' + esc(t.msg) + '</textarea></label>' +
       (t.files && t.files.length ? '<div class="rmd-att">' + t.files.map(f => chip(f)).join(' ') + '</div>' : '') + '<div class="row wrap rmd-acts"><button class="primary" data-go="' + i + '">💬 Chép tin & mở Zalo</button>' + (t.files && t.files.length ? '<button class="ghost" data-share="' + i + '">📎 Chia sẻ tệp vào Zalo</button>' : '') + '<button class="ghost" data-ok="' + i + '">✅ Đã gửi</button><button class="ghost" data-skip="' + i + '">⏭ Bỏ qua</button></div></details>';
     const idx = r.targets.map((t, i) => [t, i]);
     $('#rmdList').innerHTML = RMD.GROUPS.map(x => { const L = idx.filter(y => y[0].group === x.g); return L.length ? '<div class="rmd-h">' + x.icon + ' ' + x.label + ' (' + L.length + ')</div>' + L.map(y => item(y[0], y[1])).join('') : ''; }).join('') +
       (!r.targets.length ? '<p class="muted">🎉 Không có KH cần nhắc.</p>' : '') +
       (r.skipped.length ? '<details class="rmd-skip"><summary>Bỏ qua ' + r.skipped.length + ' KH</summary>' + r.skipped.map(s => '<div>• ' + esc(s.name) + ' — <span class="muted">' + esc(s.reason) + '</span></div>').join('') + '</details>' : '');
+    $('#rmdList').querySelectorAll('.rmd-pick').forEach(c => c.onchange = () => { r.targets[+c.dataset.i].pick = c.checked; counts(); });
+    $('#rmdList').querySelectorAll('.rmd-apmsg').forEach(ta => ta.oninput = () => { if (ta.value.trim().length >= 5) r.targets[+ta.dataset.i].msg = ta.value.trim(); });
     $('#rmdList').querySelectorAll('[data-go]').forEach(b => b.onclick = () => openZalo(r.targets[+b.dataset.go]));
     $('#rmdList').querySelectorAll('[data-share]').forEach(b => { const t = r.targets[+b.dataset.share]; b.onclick = () => shareFiles(t); });
     $('#rmdList').querySelectorAll('details.rmd-item').forEach((d, k) => d.addEventListener('toggle', () => { const b = d.querySelector('[data-share]'); if (d.open && b) prepare(r.targets[+b.dataset.share]).catch(() => {}); }));
     $('#rmdList').querySelectorAll('[data-ok]').forEach(b => b.onclick = async () => { const t = r.targets[+b.dataset.ok]; t.state = 'ok'; await markSent(t); paint(); });
     $('#rmdList').querySelectorAll('[data-skip]').forEach(b => b.onclick = async () => { const t = r.targets[+b.dataset.skip]; t.state = 'skip'; await markLocal(t.phone, 'skip'); paint(); });
+    counts();
   }
+  $('#rmdKind').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; kindF = b.dataset.k; $('#rmdKind').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); paint(); });
+  $('#rmdSearch').addEventListener('input', () => paint());
+  $('#rmdPickAll').onchange = () => { if (!list) return; list.targets.forEach(t => { if (!t.state && visibleT(t)) t.pick = $('#rmdPickAll').checked; }); paint(); };
   async function openZalo(t) {
     const ok = await copy(t.msg);
     window.open(zaloLink(t.phone), '_blank');
@@ -401,10 +433,10 @@
   function walkPaint() {
     const box = $('#rmdWalk');
     if (!walk) { box.hidden = true; return; }
-    const pending = list.targets.filter(t => !t.state);
+    const pending = queue();
     const t = list.targets[walk.i];
-    if (!t || t.state) {
-      const nx = list.targets.findIndex(x => !x.state);
+    if (!t || t.state || t.pick === false || !visibleT(t)) {
+      const nx = list.targets.findIndex(x => pending.includes(x));
       if (nx < 0) { box.innerHTML = '<h3>🎉 Xong!</h3><p class="muted">Đã nhắc hết KH trong danh sách.</p><button class="ghost" id="rmdWalkEnd">Đóng</button>'; box.hidden = false; $('#rmdWalkEnd').onclick = () => { walk = null; walkPaint(); }; return; }
       walk.i = nx; walk.opened = false; return walkPaint();
     }
@@ -426,7 +458,11 @@
     $('#rwStop').onclick = () => { walk = null; walkPaint(); };
     box.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
-  $('#rmdWalkBtn').onclick = () => { if (!list) return; walk = { i: 0, opened: false }; walkPaint(); };
+  $('#rmdWalkBtn').onclick = () => {
+    if (!list) return; const n = queue().length;
+    if (!n || !confirm('Bắt đầu nhắc ' + n + ' KH đã chọn?\nMỗi KH: Huyền chép tin + mở chat Zalo, bạn dán & bấm Gửi rồi quay lại app.')) return;
+    walk = { i: 0, opened: false }; walkPaint();
+  };
   // quay lại từ Zalo → hiện câu hỏi "Đã gửi chưa?"
   document.addEventListener('visibilitychange', () => { if (!document.hidden && walk && walk.opened) walkPaint(); });
 
@@ -437,6 +473,22 @@
     if (!/ nhac /.test(t) || !/zalo|chua (co )?don|chua dat|dat hang|len don/.test(t)) return prevIntercept ? prevIntercept(q) : false;
     tab.click(); doPreview();
     return true;
+  };
+
+  /** 🎙 HUYỀN LIVE / Chat: "nhắc KH chưa đặt hàng của … qua Zalo" → lọc & hiện danh sách để duyệt, KHÔNG tự mở Zalo. */
+  HDA.remindPrepare = async function (q) {
+    tab.click();
+    if (!staffList.length) await fillStaffList();
+    const f = HDA.findStaffIn ? HDA.findStaffIn(String(q || ''), staffList) : {};
+    if (f.staff) { $('#rmdStaff').value = f.staff.name; savedStaff = f.staff.name; await chrome.storage.local.set({ [K_STAFF]: savedStaff }); }
+    if (!staff()) return { ask: 'Anh/chị muốn nhắc khách hàng của nhân viên nào?', options: staffList.map(e => e.name) };
+    await doPreview();
+    if (!list) return { error: $('#rmdMsg').textContent.replace(/^⚠️\s*/, '') || 'Chưa lọc được danh sách.' };
+    const P = list.targets.filter(t => !t.state), by = g => P.filter(t => t.group === g), th = P.filter(t => t.kind && t.kind !== 'non');
+    if (!P.length) return { text: 'Dạ, khách hàng của ' + RMD.staffDisplay(list.staff) + ' không còn ai cần nhắc.' };
+    return { text: 'Dạ Huyền đã lọc ' + P.length + ' khách hàng chưa đặt hàng của ' + RMD.staffDisplay(list.staff) + ': ' + RMD.GROUPS.filter(x => by(x.g).length).map(x => by(x.g).length + ' khách ' + x.short.toLowerCase().replace(/\bsp\b/, 'sản phẩm')).join(', ') +
+      '. Có ' + th.length + ' khách làm thuốc' + (th.length ? ' (ví dụ ' + th.slice(0, 3).map(t => t.name + (t.medCat ? ' – ' + t.medCat : '')).join('; ') + ')' : '') + '. Đầu danh sách: ' + P.slice(0, 5).map(t => t.name).join(', ') +
+      '. Danh sách đang hiện ở tab Nhắc để anh chị xem, bỏ tích hoặc sửa tin. Huyền chưa mở Zalo — anh chị bấm Gửi lần lượt khi đã kiểm tra xong nhé.' };
   };
 
   /* ---------------- 👤 ẩn tên không phải NV kinh doanh ---------------- */

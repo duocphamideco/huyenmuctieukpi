@@ -264,8 +264,8 @@
     const box = stepsBox();
     if (opts.label) addStep(box, opts.label);
     const ui = {
-      progress: t => addStep(box, HDA.sanitize(t), true),
-      step: t => { if (show) addStep(box, HDA.sanitize(t)); },
+      progress: t => { HDA.lastStep = HDA.sanitize(t); addStep(box, HDA.lastStep, true); },
+      step: t => { HDA.lastStep = HDA.sanitize(t); if (show) addStep(box, HDA.lastStep); },
       // ⚡ hiện chữ dần khi AI đang viết câu trả lời
       stream: t => {
         if (!t) return;
@@ -307,7 +307,10 @@
   HDA.voiceAsk = async function (q) {
     for (let i = 0; state.busy && i < 900; i++) await new Promise(r => setTimeout(r, 200));
     if (state.busy) return { error: 'Huyền đang bận xử lý việc khác, anh/chị chờ chút rồi nói lại nhé.' };
+    // 1.0.26: "nhắc KH chưa đặt … qua Zalo" → Huyền lập danh sách chờ duyệt rồi đọc tóm tắt (KHÔNG tự gửi)
+    if (HDA.remindPrepare && HDA.fastIntent && HDA.fastIntent(q) === 'remind') { try { return await HDA.remindPrepare(q); } catch (e) { return { error: e.message || String(e) }; } }
     if (HDA.interceptQuestion && HDA.interceptQuestion(q)) return { text: 'Huyền đã mở đúng tab để làm việc này trên màn hình điện thoại.' };
+    HDA.lastStep = '';
     if (!state.history.length) msgs.innerHTML = '';
     let r = null;
     await withBusy(async () => { r = await runQuestion(q, { display: '⚙️ Huyền thực hiện: ' + q }); });

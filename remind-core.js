@@ -133,7 +133,8 @@
       code: RMD.findCol(rows, [/^ma (kh|khach hang|khach)$/, /^ma kh/, /ma khach/, /customer ?(code|id)/, /^makh$/]),
       product: RMD.findCol(rows, [/^ten (hang|hang hoa|san pham|sp|thuoc|vat tu)/, /^san pham$/, /^hang hoa$/, /^ten hh/, /^product/, /san pham|hang hoa/], /^ma |^ma$|code|nhom|loai|don vi|dvt/),
       amount: RMD.findCol(rows, [/^tong tien$/, /^thanh tien/, /^doanh thu/, /tong tien|thanh tien|doanh so/]),
-      staff: RMD.findCol(rows, [/^nhan vien/, /^nv/, /nhan vien|sale/])
+      staff: RMD.findCol(rows, [/^nhan vien/, /^nv/, /nhan vien|sale/]),
+      drug: RMD.findCol(rows, [/^thuoc$/, /^la thuoc$/, /^hang thuoc$/, /^loai thuoc$/, /^is ?medicine$/, /^medicine$/])
     };
   };
   /** Chuyển mọi dạng lưu (mảng, object, chuỗi JSON, {rows:[…]}) thành mảng dòng. */
@@ -176,7 +177,18 @@
     };
   };
 
-  /** Chỉ mục KH theo mã + tên từ dòng đơn hàng; gom SP + tiền để nêu "SP hay lấy". */
+  /** Ô "Thuốc?" của file ERP: TRUE / x / có / 1 / thuốc → là thuốc. */
+  RMD.isDrugCell = v => v === true || v === 1 || /^(true|x|co|1|yes|y|thuoc|la thuoc)$/.test(RMD.norm(v));
+  /** Danh mục thuốc của KH (Module 02: medicineCategory có thể là chuỗi / mảng / object). */
+  RMD.medText = v => {
+    if (v == null || v === false) return '';
+    if (Array.isArray(v)) return v.map(RMD.medText).filter(Boolean).join(', ');
+    if (typeof v === 'object') return Object.keys(v).map(k => typeof v[k] === 'string' ? v[k] : v[k] === true ? k : '').filter(Boolean).join(', ');
+    const t = String(v).trim(); return /^(false|0|khong|không|-|n\/a)$/i.test(t) ? '' : t;
+  };
+  RMD.KINDS = { thuoc: '💊 Thuốc', non: '🧴 Không thuốc', both: '💊+🧴 Thuốc & không thuốc' };
+  RMD.kindLabel = k => RMD.KINDS[k] || RMD.KINDS.non;
+  /** Chỉ mục KH theo mã + tên từ dòng đơn hàng; gom SP + tiền để nêu "SP hay lấy" (tách thuốc / không thuốc). */
   function orderIndex(rows) {
     const idx = new Map();
     if (!rows || !rows.length) return { idx, n: 0, cols: {} };
@@ -189,10 +201,16 @@
       if (!keys.length) return;
       const prod = c.product ? String(r[c.product] || '').trim() : '';
       const amt = c.amount ? RMD.money(r[c.amount]) : 0;
+      const isDrug = c.drug ? RMD.isDrugCell(r[c.drug]) : null;
       keys.forEach(k => {
-        const e = idx.get(k) || { products: new Map(), amount: 0 };
-        e.amount += amt;
-        if (prod) e.products.set(prod, (e.products.get(prod) || 0) + (amt || 1));
+        const e = idx.get(k) || { products: new Map(), amount: 0, drugAmt: 0, nonAmt: 0, drugKnown: !!c.drug, drugProducts: new Map(), nonProducts: new Map(), lines: 0 };
+        e.amount += amt; e.lines++;
+        if (isDrug === true) e.drugAmt += amt || 1; else if (isDrug === false) e.nonAmt += amt || 1;
+        if (prod) {
+          e.products.set(prod, (e.products.get(prod) || 0) + (amt || 1));
+          if (isDrug === true) e.drugProducts.set(prod, (e.drugProducts.get(prod) || 0) + (amt || 1));
+          else if (isDrug === false) e.nonProducts.set(prod, (e.nonProducts.get(prod) || 0) + (amt || 1));
+        }
         idx.set(k, e);
       });
     });
@@ -214,7 +232,7 @@
   }
   /** Danh sách NV ĐANG KHAI trong AI-AGENT HOẠT ĐỘNG BÁN HÀNG (Module 02 — cột NV phụ trách + sổ giao NV),
    *  kèm số KH — để chọn từ danh sách thả xuống, không phải gõ tay. */
-  /** 1.0.25 (điện thoại): danh sách NV CHÍNH THỨC = customerManagement/staffRoster (AI-AGENT HOẠT ĐỘNG BÁN HÀNG ›
+  /** Mobile 1.0.25 / KPI 2.4.0: danh sách NV CHÍNH THỨC = customerManagement/staffRoster (AI-AGENT HOẠT ĐỘNG BÁN HÀNG ›
    *  Cài đặt NV / Bộ phận, Module 02 Quản lý đặt hàng). Có roster → CHỈ hiện đúng các tên trong roster. */
   RMD.rosterNames = function (data) {
     const ls = data && (data.list != null ? data.list : data);
@@ -278,6 +296,7 @@
     const A = [], B = [], C = [], D = [], skipped = [];
     let ordered = 0;
     const topProducts = e => e && e.products.size ? [...e.products.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]) : [];
+    const topOf = m => m && m.size ? [...m.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]) : [];
     const clean = arr => [...new Set(arr.map(p => String(p).replace(/\s+/g, ' ').trim()).filter(Boolean))];
     mine.forEach(c => {
       const name = String(c.name || '').trim(), ks = keysOf(c);
@@ -291,8 +310,25 @@
       const m3 = ks.concat(c.code ? ['k:' + RMD.robust(c.code)] : []).map(k => m3prev.get(k)).find(Boolean);
       const hadPrev = !!pr || !!m3;
       const prevProducts = clean(pr ? topProducts(pr) : (m3 || []));
+      // 💊 KH làm thuốc / 🧴 không thuốc (Module 02 medicineCategory + cờ đã đặt thuốc + cột "Thuốc?" của Module 05)
+      const medCat = RMD.medText(c.medicineCategory || c.medicine || c.drugCategory);
+      const drugProducts = clean(pr ? topOf(pr.drugProducts) : []).slice(0, 6);
+      const nonProducts = clean(pr ? topOf(pr.nonProducts) : []).slice(0, 6);
+      const prevDrug = pr ? pr.drugAmt : 0, prevNon = pr ? pr.nonAmt : 0;
+      const isDrugKH = !!medCat || !!c.medicineOrdered || prevDrug > 0 || !!(curE && curE.drugAmt > 0);
+      const isNonKH = !!c.ordered || prevNon > 0 || !!(curE && curE.nonAmt > 0) || !isDrugKH;
+      const kind = isDrugKH && isNonKH ? 'both' : isDrugKH ? 'thuoc' : 'non';
+      const orderedMed = !!c.medicineOrdered || !!(curE && curE.drugAmt > 0);
+      const orderedNon = !!c.ordered || !!(curE && curE.nonAmt > 0);
       let group = '', products = [], note = '';
-      if (!orderedNow) { group = hadPrev ? 'A' : 'B'; products = prevProducts.slice(0, 3); }
+      if (!orderedNow) { group = hadPrev ? 'A' : 'B'; products = (kind === 'thuoc' && drugProducts.length ? drugProducts : prevProducts).slice(0, 3); }
+      else if (isDrugKH && orderedNon && !orderedMed && (medCat || prevDrug > 0)) {
+        // KH làm thuốc: tháng này đã đặt hàng không thuốc nhưng CHƯA đặt thuốc → nhắc thuốc (ưu tiên 2)
+        group = 'A'; products = (drugProducts.length ? drugProducts : prevProducts).slice(0, 3); note = 'Đã đặt hàng không thuốc, CHƯA đặt thuốc tháng này';
+      }
+      else if (prevNon > 0 && orderedMed && !orderedNon) {
+        group = 'A'; products = (nonProducts.length ? nonProducts : prevProducts).slice(0, 3); note = 'Đã đặt thuốc, CHƯA đặt hàng không thuốc tháng này';
+      }
       else if (hadPrev && curE) {
         // đã đặt tháng này: thiếu SP kỳ trước → A ; doanh số giảm → C
         const curSet = new Set(topProducts(curE).map(RMD.robust));
@@ -320,8 +356,9 @@
       if (badNote) return quiet || skipped.push({ name, reason: 'Ghi chú có "' + badNote.raw + '"' });
       if (!RMD.validPhone(c.phone)) return quiet || skipped.push({ name, reason: 'Thiếu / sai số điện thoại' });
       const row = { group, code: String(c.code || ''), name, contact: String(c.contact || c.contactPerson || '').trim(),
-        phone: RMD.phone(c.phone), staff: String(c.staff || ''), area: String(c.area || ''), products,
-        prevAmount: pr ? Math.round(pr.amount) : 0, curAmount: curE ? Math.round(curE.amount) : 0, note };
+        phone: RMD.phone(c.phone), staff: String(c.staff || ''), area: String(c.area || ''), address: String(c.address || '').slice(0, 160), products,
+        prevAmount: pr ? Math.round(pr.amount) : 0, curAmount: curE ? Math.round(curE.amount) : 0, note,
+        kind, medCat, drugProducts, nonProducts, orderedMed, orderedNon, prevDrug: Math.round(prevDrug), prevNon: Math.round(prevNon) };
       ({ A, B, C, D })[group].push(row);
     });
     const byPrev = (a, b) => b.prevAmount - a.prevAmount || a.name.localeCompare(b.name, 'vi');
@@ -329,7 +366,9 @@
     B.sort((a, b) => a.name.localeCompare(b.name, 'vi')); C.sort(byPrev); D.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
     if (!curKnown && cfg.sendC) warnings.push('ℹ️ Chưa có dữ liệu đơn KỲ NÀY (Module 05/04) → chưa xét được nhóm C (đơn giảm) và KH thiếu SP.');
     if (!mine.length) warnings.push('⚠️ Không thấy KH nào giao cho "' + me + '" trong Module 02. Chọn lại tên NV từ danh sách.');
-    return { B, A, C, D, skipped, warnings, stats: { mine: mine.length, ordered, A: A.length, B: B.length, C: C.length, D: D.length, skipped: skipped.length, prevSources, exact } };
+    const all = A.concat(B, C, D);
+    return { B, A, C, D, skipped, warnings, stats: { mine: mine.length, ordered, A: A.length, B: B.length, C: C.length, D: D.length, skipped: skipped.length, prevSources, exact,
+      thuoc: all.filter(r => r.kind !== 'non').length, non: all.filter(r => r.kind !== 'thuoc').length } };
   };
 
   /* ===================== SOẠN TIN ===================== */
@@ -352,7 +391,10 @@
       'nhan vien': ctx.staffShort || ctx.staff || '', 'ten nhan vien': ctx.staffShort || ctx.staff || '', 'nv': ctx.staffShort || ctx.staff || '',
       'san pham': row.products && row.products.length ? row.products.join(', ') : 'sản phẩm',
       'thang': 'tháng ' + (now.getMonth() + 1), 'thang nay': 'tháng ' + (now.getMonth() + 1), 'thang truoc': 'tháng ' + (prev.getMonth() + 1),
-      'ma kh': row.code, 'ma khach': row.code, 'sdt': row.phone
+      'ma kh': row.code, 'ma khach': row.code, 'sdt': row.phone,
+      'danh muc thuoc': row.medCat || 'thuốc', 'thuoc': row.drugProducts && row.drugProducts.length ? row.drugProducts.slice(0, 3).join(', ') : (row.medCat || 'thuốc'),
+      'san pham thuoc': row.drugProducts && row.drugProducts.length ? row.drugProducts.slice(0, 3).join(', ') : 'thuốc',
+      'loai khach': RMD.kindLabel(row.kind).replace(/^\S+\s/, '')
     };
     return String(tpl || '').replace(/[\[{]([^\]}\n]{1,30})[\]}]/g, (m, k) => {
       const v = val[RMD.norm(k)]; return v == null ? m : v;

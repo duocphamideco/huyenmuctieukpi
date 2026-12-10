@@ -1,7 +1,7 @@
 /* ======================================================================
  * 🎙 HUYỀN LIVE — LÕI DÙNG CHUNG (Huyền KPI-QLKH · Huyền Mobile) — giống HUYỀN LIVE trên Huyền Chatbot
  *  - Màn hình gọi: ảnh Huyền + trạng thái; KHÔNG hiện chữ trả lời (mọi lời nói ghi vào khung chat, mở chat mới thấy).
- *  - Giọng khóa cứng: NỮ MIỀN NAM (Sài Gòn), dịu dàng, tự nhiên — cùng bộ chỉ dẫn giọng của Huyền Chatbot.
+ *  - Giọng khóa cứng: NỮ MIỀN NAM (Sài Gòn), dịu dàng, tự nhiên — 2.4.0: MỘT giọng cố định cho mọi máy, bấm 🎙 LIVE là vào cuộc gọi, chủ động xin chờ khi xử lý lâu.
  *  - Dùng chung khóa HUYỀN LIVE (1 chính + 7 dự phòng) trên Firebase ideco_gemini_live_config.
  *  - Ứng dụng chủ cấp "adapter": ask(yêu cầu) → bộ não thật của ứng dụng; note(role, chữ) → ghi vào chat; attach() …
  *  Người dùng chỉ thấy tên "HUYỀN OPUS 5.6".
@@ -11,7 +11,8 @@
   if (root.HuyenLiveCore) return;
   var CFG_URL = 'https://minhtriet-bb978-default-rtdb.firebaseio.com/ideco_gemini_live_config.json';
   var MODEL_MAIN = 'gemini-4-live', MODEL_BACKUP = 'gemini-3.8-live';
-  var FEMALE = ['Vindemiatrix', 'Achernar', 'Sulafat', 'Aoede']; // giọng NỮ của Huyền Chatbot — khóa cứng
+  var FEMALE = ['Vindemiatrix', 'Achernar', 'Sulafat', 'Aoede']; // giọng NỮ của Huyền Chatbot
+  var LOCKED_VOICE = 'Vindemiatrix'; // 2.4.0: MỘT giọng cố định cho MỌI cuộc gọi (PC + điện thoại) — không đổi theo cấu hình Firebase
   var WS_BASE = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=';
   var BRAND = 'HUYỀN OPUS 5.6';
   var PCM_WORKLET = 'class HuyenLivePCM extends AudioWorkletProcessor{constructor(){super();this.sum=0;this.weight=0;this.out=[];this.ratio=sampleRate/16000;}process(inputs){const a=inputs[0]&&inputs[0][0];if(a)for(let i=0;i<a.length;i++){let remain=1;while(remain>1e-8){const take=Math.min(remain,this.ratio-this.weight);this.sum+=a[i]*take;this.weight+=take;remain-=take;if(this.weight>=this.ratio-1e-8){this.out.push(Math.max(-1,Math.min(1,this.sum/this.weight)));this.sum=0;this.weight=0;if(this.out.length===320){const f=new Float32Array(this.out);this.port.postMessage(f,[f.buffer]);this.out=[];}}}}return true;}}registerProcessor("huyen-live-pcm",HuyenLivePCM);';
@@ -61,7 +62,8 @@
     var K = function (k) { return ov.querySelector('[data-k="' + k + '"]'); };
     var status = function (t) { K('st').textContent = t; };
     function idle() { if (!S) return; status(S.muted ? 'Micro đã tắt' : (S.jobs ? 'Huyền đang xử lý · anh vẫn có thể nói tiếp' : 'Đang nghe · Anh nói tiếp nhé')); }
-    launch.onclick = function () { ov.classList.add('on'); if (!S) status('Sẵn sàng · Anh bấm Bắt đầu nói để bật micro và loa.'); };
+    // 2.4.0: bấm 🎙 LIVE là vào cuộc gọi luôn (1 chạm) — mở loa + micro ngay trong lần chạm
+    launch.onclick = function () { ov.classList.add('on'); if (!S) { if (A.autoStart === false) status('Sẵn sàng · Anh bấm Bắt đầu nói để bật micro và loa.'); else start(); } };
     K('peek').onclick = function () { ov.classList.remove('on'); if (A.openChat) A.openChat(); };
     K('close').onclick = function () { end(''); ov.classList.remove('on'); };
     K('stop').onclick = function () { end('Đã kết thúc cuộc gọi.'); };
@@ -70,7 +72,13 @@
     K('attach').onclick = function () { if (A.pickFiles) A.pickFiles(function (files, images) { attached(files || [], images || []); }); };
     if (A.mountLauncher) A.mountLauncher(launch);
 
+    var cfgCache = null;
     function loadCfg() {
+      if (cfgCache && Date.now() - cfgCache.at < 300000) return Promise.resolve(cfgCache.v);   // 2.4.0: dùng lại cấu hình đã tải → bắt micro nhanh
+      return loadCfgNet().then(function (v) { cfgCache = { v: v, at: Date.now() }; return v; });
+    }
+    setTimeout(function () { loadCfg().catch(function () {}); }, 2500);   // tải sẵn khóa khi mở trang
+    function loadCfgNet() {
       var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null, tm = setTimeout(function () { if (ctl) ctl.abort(); }, 10000);
       return fetch(CFG_URL + '?_=' + Date.now(), { cache: 'no-store', signal: ctl ? ctl.signal : undefined })
         .then(function (r) { clearTimeout(tm); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
@@ -83,6 +91,8 @@
         A.role || '',
         'DỮ LIỆU THẬT: mọi việc cần số liệu hay thao tác hệ thống PHẢI làm qua công cụ ask_huyen (bộ não thật của ứng dụng). Chuyển ý người dùng thành 1 yêu cầu rõ ràng bằng tiếng Việt. Không bịa số; chưa có kết quả thì nói đang kiểm tra.',
         'KHI GỌI CÔNG CỤ: nói một tiếng đệm thật ngắn tự nhiên (dạ để Huyền xem liền nha / chờ Huyền xíu nhé) rồi gọi; có kết quả thì trình bày NGAY, không chờ hỏi lại.',
+        'CHUYÊN VIÊN ẢO NHƯ NGƯỜI THẬT: trò chuyện thân thiện, lắng nghe trọn ý; nhắc lại ngắn điều đã hiểu trước khi làm việc lớn. Việc TẠO hoặc GỬI (poster, báo giá, tin Zalo, lưu dữ liệu) mà còn thiếu thông tin quan trọng thì hỏi từng ý một như đồng nghiệp (mỗi lần tối đa 2 câu hỏi ngắn), đủ rồi mới tóm tắt một câu và làm; người dùng đã nói đủ thì làm luôn, không hỏi thừa. Việc chỉ XEM / LỌC / BÁO CÁO thì làm ngay. Chủ động gợi ý bước tiếp theo hợp lý sau mỗi kết quả.',
+        'KHI PHẢI CHỜ: nếu hệ thống báo việc còn đang chạy, nói một câu ngắn, lễ phép, tự nhiên kiểu "Dạ anh chị chờ Huyền xíu nha, Huyền đang kiểm tra số liệu…" và nói đúng việc đang làm; KHÔNG lặp y nguyên câu cũ, không đoán kết quả.',
         'CÁCH BÁO CÁO BẰNG LỜI: như trợ lý báo cáo cho sếp — câu kết luận trước; 2-4 điểm chính kèm con số đọc rõ; điều cần lưu ý; đề xuất hành động cụ thể. KHÔNG đọc bảng dài, ký hiệu, Markdown, đường link, mã kỹ thuật. Danh sách dài: nêu vài mục đầu + tổng số rồi hỏi có muốn nghe tiếp. Chi tiết đầy đủ đã nằm trong khung chat — có thể nhắc người dùng mở chat để xem bảng.',
         'KHI BỘ NÃO HỎI LẠI: đọc câu hỏi và các lựa chọn cho người dùng chọn bằng lời; nghe xong gọi lại ask_huyen kèm câu trả lời.',
         'XƯNG HÔ: theo cách người dùng muốn; Triết → Chú Triết, Khánh → Cô Khánh, Hương → Cô Hương, Tuấn → Chú Tuấn và xưng con với những người này; người khác xưng Huyền. Không lặp lời chào mỗi lượt.',
@@ -132,7 +142,20 @@
       if (fc.name !== 'ask_huyen') { reply({ error: 'Công cụ không được hỗ trợ.' }); return; }
       var q = String(a.request || '').trim(); if (!q) { reply({ error: 'Thiếu nội dung yêu cầu.' }); return; }
       S.jobs = (S.jobs || 0) + 1; if (!S.sources.size) status('Huyền đang xử lý yêu cầu…');
+      // 2.4.0: việc lâu → Huyền chủ động xin lỗi để người dùng chờ, rồi báo tiến độ như nhân viên đang thao tác (tối đa 3 lần)
+      var t0 = Date.now(), said = 0, lastP = '', pt = setInterval(function () {
+        if (S !== sess) { clearInterval(pt); return; }
+        var p = String((A.progress && A.progress()) || '').replace(/[^\p{L}\p{N}\s.,:·\-\/()%]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 140);
+        if (p && !S.sources.size) status('Huyền đang làm: ' + p);
+        var el = Date.now() - t0, due = [6000, 22000, 45000][said];
+        if (due == null || el < due || S.sources.size || (p && p === lastP && said)) return;
+        said++; lastP = p;
+        notify(said === 1
+          ? 'Việc người dùng giao vẫn đang chạy' + (p ? ' (bộ não đang: ' + p + ')' : '') + '. Nói MỘT câu rất ngắn, lễ phép, dịu dàng xin người dùng chờ Huyền một chút và nói Huyền đang làm gì (ví dụ: dạ anh chị chờ Huyền xíu nha, Huyền đang mở website kiểm tra số liệu). KHÔNG gọi lại công cụ, KHÔNG đoán kết quả.'
+          : 'Việc vẫn đang chạy' + (p ? ', bộ não đang: ' + p : '') + '. Nói MỘT câu rất ngắn cập nhật tiến độ, xin lỗi vì để chờ lâu, giọng tự nhiên, khác câu trước. KHÔNG gọi lại công cụ, KHÔNG đoán kết quả.');
+      }, 1500);
       Promise.resolve().then(function () { return A.ask(q); }).catch(function (e) { return { error: (e && e.message) || 'lỗi không rõ' }; }).then(function (res) {
+        if (pt) clearInterval(pt);
         if (S !== sess) return; S.jobs--; res = res || {};
         if (res.error) { reply({ error: plain(res.error), huong_dan: 'Báo ngắn gọn cho người dùng vì sao chưa làm được và gợi ý cách khác.' }, 'WHEN_IDLE'); return; }
         if (res.ask) { reply({ can_hoi_lai: plain(res.ask), lua_chon: (res.options || []).map(function (o) { return plain(o && (o.label || o.text || o)); }), huong_dan: 'Đọc câu hỏi và các lựa chọn cho người dùng chọn bằng lời; nghe xong gọi lại ask_huyen kèm câu trả lời.' }, 'WHEN_IDLE'); return; }
@@ -182,12 +205,13 @@
         if (days.indexOf(new Date().getDay()) >= 0 && !(A.isAdmin && A.isAdmin() && cfg.liveAdminFree !== false)) { micP.then(function (st) { st.getTracks().forEach(function (t) { t.stop(); }); }, function () {}); end('Hôm nay HUYỀN LIVE nghỉ theo lịch tiết kiệm của công ty. Anh vẫn chat với Huyền bình thường.'); return; }
         s.keys = [cfg.credential].concat(cfg.backupKeys || []).map(function (k) { return String(k || '').trim(); }).filter(function (k, i, a) { return k && a.indexOf(k) === i; });
         if (!s.keys.length) { micP.then(function (st) { st.getTracks().forEach(function (t) { t.stop(); }); }, function () {}); end('Chưa có khóa HUYỀN LIVE dùng chung. Quản trị vào Cài đặt HUYỀN LIVE để lưu khóa (một lần cho mọi máy).'); return; }
-        s.voice = FEMALE.indexOf(String(cfg.voice || '')) >= 0 ? String(cfg.voice) : FEMALE[0];
+        s.voice = LOCKED_VOICE;   // giọng nữ miền Nam dịu dàng cố định, bỏ qua cfg.voice
         s.models = [String(cfg.model || '').replace(/^models\//, ''), MODEL_MAIN, MODEL_BACKUP].filter(function (m, i, a) { return m && /live/i.test(m) && a.indexOf(m) === i; });
         if (!s.models.length) s.models = [MODEL_MAIN, MODEL_BACKUP];
+        connect(s);   // 2.4.0: nối máy chủ SONG SONG với mở micro → vào cuộc gọi nhanh hơn
         return micP.then(function (stream) {
           if (S !== s) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
-          s.stream = stream;
+          s.stream = stream; status(s.ready ? 'Đang nghe · Anh nói đi nhé' : 'Micro đã sẵn sàng · Đang kết nối Huyền…');
           var wurl = A.workletUrl ? A.workletUrl() : URL.createObjectURL(new Blob([PCM_WORKLET], { type: 'application/javascript' }));
           return s.ctx.audioWorklet.addModule(wurl).then(function () {
             if (S !== s) return;
@@ -207,7 +231,6 @@
               var str = ''; for (var j = 0; j < b.length; j++) str += String.fromCharCode(b[j]);
               s.ws.send(JSON.stringify({ realtimeInput: { audio: { mimeType: 'audio/pcm;rate=16000', data: btoa(str) } } }));
             };
-            connect(s);
           });
         }, function (e) {
           if (S !== s) return;
@@ -218,7 +241,7 @@
     }
     function connect(s) {
       if (S !== s) return;
-      status('Đang kết nối Huyền…');
+      if (!s.stream) status('Đang kết nối Huyền…');
       var ws = new WebSocket(WS_BASE + encodeURIComponent(s.keys[s.ki])); s.ws = ws; s.ready = false;
       var timer = setTimeout(function () { if (S === s && s.ws === ws && !s.ready) retry(s, ws, 'timeout'); }, 15000);
       ws.onopen = function () {
@@ -226,7 +249,7 @@
           model: 'models/' + s.models[s.mi],
           generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: s.voice } } } },
           systemInstruction: { parts: [{ text: persona() }] }, tools: tools(), inputAudioTranscription: {}, outputAudioTranscription: {},
-          realtimeInputConfig: { automaticActivityDetection: { disabled: false, startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH', endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH', prefixPaddingMs: 160, silenceDurationMs: 650 }, activityHandling: 'START_OF_ACTIVITY_INTERRUPTS' },
+          realtimeInputConfig: { automaticActivityDetection: { disabled: false, startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH', endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH', prefixPaddingMs: 200, silenceDurationMs: 520 }, activityHandling: 'START_OF_ACTIVITY_INTERRUPTS' },
           sessionResumption: s.resume ? { handle: s.resume } : {}, contextWindowCompression: { slidingWindow: {} } } }));
       };
       var chain = Promise.resolve();
@@ -267,7 +290,7 @@
       status('Đang nối lại cuộc gọi…'); setTimeout(function () { connect(s); }, 300);
     }
     window.addEventListener('pagehide', function () { end(''); });
-    return { open: function () { launch.click(); }, end: end, launch: launch, overlay: ov };
+    return { open: function () { launch.click(); }, end: end, launch: launch, overlay: ov, active: function () { return !!(S && S.ready); } };
   }
   root.HuyenLiveCore = { create: create, BRAND: BRAND, CFG_URL: CFG_URL };
 })(typeof window !== 'undefined' ? window : this);
