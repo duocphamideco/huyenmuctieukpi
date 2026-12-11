@@ -1,5 +1,5 @@
 /* ======================================================================
- * 🖼 TAB POSTER trong HUYỀN KPI MOBILE (1.0.25 — gõ lệnh poster ở Chat là tự tạo, tự đăng nhập Huyền Poster) — gộp HUYỀN POSTER MARKETING vào điện thoại
+ * 🖼 TAB POSTER trong HUYỀN KPI MOBILE (1.0.26 — tự chọn ảnh → tự tạo prompt + ảnh, gửi nhanh poster đã chọn; 1.0.25 — gõ lệnh poster ở Chat là tự tạo, tự đăng nhập Huyền Poster) — gộp HUYỀN POSTER MARKETING vào điện thoại
  *  - Mở trang Báo giá & Poster (duocphamideco.github.io/baogia-poster — cùng tên miền) ngay trong ứng dụng,
  *    chạy ĐÚNG bộ não Huyền Poster của extension (poster_agent.js): tạo / duyệt / đăng poster, chiết khấu mới,
  *    làm báo giá, gửi báo giá theo nhóm thuốc / không phải thuốc, gửi poster đã chọn cho khách mới.
@@ -205,8 +205,15 @@
       ag.run(q); return waitResult(ag, n0, null);
     },
     /* 1.0.25 — lệnh gõ trong tab Chat: chạy TỰ ĐỘNG tới xong, báo tiến độ dần vào chat. */
+    /* 1.0.26 — đã tích poster trong Danh mục + "gửi … khách/nhà thuốc/Zalo/SĐT" → Huyền Poster làm báo giá & gửi nhanh */
+    sendChosenRequest(q) {
+      const f = fold(q);
+      if (!/\bgui\b|\bgoi\b/.test(f) || !/khach|\bkh\b|nha thuoc|quay thuoc|phong kham|cong ty|zalo|(?:0|84)\d{8,10}/.test(f) || /(tao|lam|ve|thiet ke) (moi )?(poster|anh|hinh)/.test(f)) return false;
+      try { const a = frame && frame.contentWindow && frame.contentWindow.__IDECO_MKT_AGENT; return !!(a && a.selectionCount && a.selectionCount() > 0); } catch (_) { return false; }
+    },
     isChatPosterRequest(q) {
       if (host.busy()) return true;
+      if (host.sendChosenRequest(q)) return true;
       const f = fold(q);
       if (/kpi|doanh so|doanh thu|chua dat hang|cong no|danh gia|nhac (kh|khach)|cham kpi/.test(f) && !/poster/.test(f)) return false;
       return /poster|packshot|ke toa|duyet (va )?dang|dang poster|anh tu do|tao anh (thuoc|san pham)/.test(f);
@@ -216,14 +223,14 @@
       const s0 = ag.state();
       if (s0.locked) { host.open(); return { error: 'Huyền Poster chưa đăng nhập được tự động. Anh mở tab 🖼 Poster, nhập mật khẩu Huyền Poster 1 lần (tích Ghi nhớ) rồi gửi lại lệnh.' }; }
       const n0 = ag.logCount(), p = ag.pending();
-      if (p) { const v = matchAnswer(q, p.options); if (v == null) return { ask: p.q, options: p.options.map(o => o.label) }; ag.answer(v); return waitResult(ag, n0, p.q, onProgress, signal); }
+      if (p) { const v = matchAnswer(q, p.options); if (v == null) return { ask: p.q, options: p.options.map(o => o.label), thumbs: p.thumbs || [], kind: p.kind || '' }; ag.answer(v); return waitResult(ag, n0, p.q, onProgress, signal); }
       if (s0.running) return { error: 'Huyền Poster đang làm dở việc trước. Anh chờ xong (xem tab 🖼 Poster) rồi gửi tiếp nhé.' };
       ag.run(q); return waitResult(ag, n0, null, onProgress, signal);
     },
     /* 1.0.26 — tiến độ đang làm (để HUYỀN LIVE nói "anh chờ Huyền xíu, Huyền đang …") */
     progressText() { try { const a = lastAgent; if (!a || !a.state().running) return ''; const t = String(a.logText(Math.max(0, a.logCount() - 1)) || '').trim().split('\n').pop(); return t.slice(-140); } catch (_) { return ''; } },
     busy() { try { const a = frame && frame.contentWindow && frame.contentWindow.__IDECO_MKT_AGENT; return !!(a && (a.pending() || a.state().running)); } catch (_) { return false; } },
-    isPosterRequest(q) { const f = fold(q); const posterWords = /poster|ke toa|packshot|nhom thuoc|khong phai thuoc|khach (hang )?moi|(da|dang) chon|duyet (va )?dang|dang poster|anh tu do|bao gia/.test(f); if (!posterWords && /kpi|doanh so|doanh thu|chua dat hang|cong no|danh gia|hoat dong ban hang|nhan vien|cham soc khach/.test(f)) return false; return document.body.classList.contains('show-poster') || /poster|ke toa|packshot|nhom thuoc|khong phai thuoc|khach (hang )?moi|(da|dang) chon|duyet (va )?dang|dang poster|anh tu do/.test(f); }
+    isPosterRequest(q) { if (host.sendChosenRequest(q)) return true; const f = fold(q); const posterWords = /poster|ke toa|packshot|nhom thuoc|khong phai thuoc|khach (hang )?moi|(da|dang) chon|duyet (va )?dang|dang poster|anh tu do|bao gia/.test(f); if (!posterWords && /kpi|doanh so|doanh thu|chua dat hang|cong no|danh gia|hoat dong ban hang|nhan vien|cham soc khach/.test(f)) return false; return document.body.classList.contains('show-poster') || /poster|ke toa|packshot|nhom thuoc|khong phai thuoc|khach (hang )?moi|(da|dang) chon|duyet (va )?dang|dang poster|anh tu do/.test(f); }
   };
   const YES = /^(co|vang|da|u|uh|ok|oke|dong y|duoc|chac chan|xac nhan|gui|gui di|gui ngay|gui luon|duyet|dang|dang luon|lam|lam tiep|tiep|tiep tuc|chon|chot)\b|dong y|xac nhan|gui ngay|gui luon|duyet( va)? dang|dang luon/;
   const NO = /\b(huy|khong|thoi|dung|bo qua|stop|chua|de sau|khoan)\b/;
@@ -244,7 +251,7 @@
       if (signal && signal.aborted) return { text: tail(ag.logText(n0), 1500) + '\n(Đã dừng theo dõi trong Chat — Huyền Poster vẫn chạy tiếp ở tab 🖼 Poster.)' };
       if (onProgress) { const cur = tail(ag.logText(n0), 1200); if (cur && cur !== shown) { shown = cur; try { onProgress(cur); } catch (_) {} } }
       const p = ag.pending();
-      if (p && p.q !== prevQ) { const before = ag.logText(n0).replace(p.q, '').trim(); return { ask: (before ? 'Tiến độ: ' + tail(before, 900) + '\n\n' : '') + p.q, options: p.options.map(o => o.label) }; }
+      if (p && p.q !== prevQ) { const before = ag.logText(n0).replace(p.q, '').trim(); return { ask: (before ? 'Tiến độ: ' + tail(before, 900) + '\n\n' : '') + p.q, options: p.options.map(o => o.label), thumbs: p.thumbs || [], kind: p.kind || '' }; }
       if (!p && !ag.state().running) return { text: ag.logText(n0) || 'Huyền Poster đã làm xong.' };
       await sleep(600);
     }

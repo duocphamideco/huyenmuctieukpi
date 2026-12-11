@@ -344,6 +344,11 @@
   }
   function addPosterAsk(r) {
     const d = addMsg('bot', HDA.sanitize(r.ask), PMETA + ' · chọn một mục hoặc gõ trả lời');
+    if (r.thumbs && r.thumbs.length) { // 1.0.26: hiện ảnh để bấm chọn ngay trong Chat
+      const g = document.createElement('div'); g.style.cssText = 'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0';
+      r.thumbs.forEach((u, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'ghost'; b.style.cssText = 'padding:3px;border-radius:10px;background:#fff'; b.innerHTML = '<img referrerpolicy="no-referrer" loading="lazy" style="width:100%;height:78px;object-fit:contain;display:block" alt="">' + '<small>Ảnh ' + (i + 1) + '</small>'; b.querySelector('img').src = u; b.onclick = () => { if (state.busy) return; g.querySelectorAll('button').forEach(x => { x.disabled = true; }); withBusy(() => runPoster('Ảnh ' + (i + 1), 'Ảnh ' + (i + 1))); }; g.appendChild(b); });
+      d.appendChild(g);
+    }
     const wrap = document.createElement('div'); wrap.className = 'ask-opts';
     (r.options || []).forEach(o => {
       const b = document.createElement('button'); b.className = 'ask-opt'; b.textContent = o;

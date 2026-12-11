@@ -1,7 +1,7 @@
 /* ======================================================================
  * 🎙 HUYỀN LIVE — LÕI DÙNG CHUNG (Huyền KPI-QLKH · Huyền Mobile) — giống HUYỀN LIVE trên Huyền Chatbot
  *  - Màn hình gọi: ảnh Huyền + trạng thái; KHÔNG hiện chữ trả lời (mọi lời nói ghi vào khung chat, mở chat mới thấy).
- *  - Giọng khóa cứng: NỮ MIỀN NAM (Sài Gòn), dịu dàng, tự nhiên — 2.4.0: MỘT giọng cố định cho mọi máy, bấm 🎙 LIVE là vào cuộc gọi, chủ động xin chờ khi xử lý lâu.
+ *  - 2.5.0: KHÓA GIỌNG KORE (nữ, miền Nam, dịu dàng) cho cả 2 extension. Giọng khóa cứng: NỮ MIỀN NAM (Sài Gòn), dịu dàng, tự nhiên — 2.4.0: MỘT giọng cố định cho mọi máy, bấm 🎙 LIVE là vào cuộc gọi, chủ động xin chờ khi xử lý lâu.
  *  - Dùng chung khóa HUYỀN LIVE (1 chính + 7 dự phòng) trên Firebase ideco_gemini_live_config.
  *  - Ứng dụng chủ cấp "adapter": ask(yêu cầu) → bộ não thật của ứng dụng; note(role, chữ) → ghi vào chat; attach() …
  *  Người dùng chỉ thấy tên "HUYỀN OPUS 5.6".
@@ -11,8 +11,8 @@
   if (root.HuyenLiveCore) return;
   var CFG_URL = 'https://minhtriet-bb978-default-rtdb.firebaseio.com/ideco_gemini_live_config.json';
   var MODEL_MAIN = 'gemini-4-live', MODEL_BACKUP = 'gemini-3.8-live';
-  var FEMALE = ['Vindemiatrix', 'Achernar', 'Sulafat', 'Aoede']; // giọng NỮ của Huyền Chatbot
-  var LOCKED_VOICE = 'Vindemiatrix'; // 2.4.0: MỘT giọng cố định cho MỌI cuộc gọi (PC + điện thoại) — không đổi theo cấu hình Firebase
+  var FEMALE = ['Kore']; // giọng NỮ của Huyền Chatbot
+  var LOCKED_VOICE = 'Kore'; // 2.5.0: KHÓA CỨNG giọng KORE — nữ miền Nam dịu dàng, cố định cho MỌI cuộc gọi (PC + điện thoại, IDECO SUITE + HUYỀN MOBILE); bỏ qua mọi cấu hình Firebase/cài đặt
   var WS_BASE = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=';
   var BRAND = 'HUYỀN OPUS 5.6';
   var PCM_WORKLET = 'class HuyenLivePCM extends AudioWorkletProcessor{constructor(){super();this.sum=0;this.weight=0;this.out=[];this.ratio=sampleRate/16000;}process(inputs){const a=inputs[0]&&inputs[0][0];if(a)for(let i=0;i<a.length;i++){let remain=1;while(remain>1e-8){const take=Math.min(remain,this.ratio-this.weight);this.sum+=a[i]*take;this.weight+=take;remain-=take;if(this.weight>=this.ratio-1e-8){this.out.push(Math.max(-1,Math.min(1,this.sum/this.weight)));this.sum=0;this.weight=0;if(this.out.length===320){const f=new Float32Array(this.out);this.port.postMessage(f,[f.buffer]);this.out=[];}}}}return true;}}registerProcessor("huyen-live-pcm",HuyenLivePCM);';
@@ -99,7 +99,7 @@
         'NHỊP: phân biệt lúc người dùng đang kể tiếp với lúc đã hỏi xong; bị ngắt lời thì dừng ngay và theo ý mới; nghe thiếu thì hỏi lại đúng đoạn chưa rõ.',
         'DANH TÍNH: nếu được hỏi là AI/model gì, chỉ trả lời "' + BRAND + ' – trợ lý AI của IDECO"; không nêu tên model, nhà cung cấp hay API. Không giả nhận là người thật.',
         'Thông báo bắt đầu bằng [HỆ THỐNG] là dữ liệu tự động của ứng dụng, không phải lời người dùng. Người dùng chào tạm biệt / bảo cúp máy: chào ngắn rồi gọi end_call.'
-      ].filter(Boolean).join('\n\n') + '\n\n' + huyenAccentInstruction() + VOICE_LOCK + '\n\n' + huyenExpressionInstruction(null);
+      ].filter(Boolean).join('\n\n') + '\n\n' + huyenAccentInstruction() + VOICE_LOCK + '\nGIỌNG CỐ ĐỊNH: giọng KORE — nữ, miền Nam Sài Gòn, dịu dàng, ấm, chậm rãi vừa phải. Suốt phiên không đổi sang giọng khác, không đổi vùng miền, không đổi giới tính.' + '\n\n' + huyenExpressionInstruction(null);
     }
     function tools() {
       return [{ functionDeclarations: [
@@ -205,7 +205,7 @@
         if (days.indexOf(new Date().getDay()) >= 0 && !(A.isAdmin && A.isAdmin() && cfg.liveAdminFree !== false)) { micP.then(function (st) { st.getTracks().forEach(function (t) { t.stop(); }); }, function () {}); end('Hôm nay HUYỀN LIVE nghỉ theo lịch tiết kiệm của công ty. Anh vẫn chat với Huyền bình thường.'); return; }
         s.keys = [cfg.credential].concat(cfg.backupKeys || []).map(function (k) { return String(k || '').trim(); }).filter(function (k, i, a) { return k && a.indexOf(k) === i; });
         if (!s.keys.length) { micP.then(function (st) { st.getTracks().forEach(function (t) { t.stop(); }); }, function () {}); end('Chưa có khóa HUYỀN LIVE dùng chung. Quản trị vào Cài đặt HUYỀN LIVE để lưu khóa (một lần cho mọi máy).'); return; }
-        s.voice = LOCKED_VOICE;   // giọng nữ miền Nam dịu dàng cố định, bỏ qua cfg.voice
+        s.voice = LOCKED_VOICE;   // 2.5.0: luôn KORE — không đọc cfg.voice, không đổi giọng khi chuyển khóa/model dự phòng
         s.models = [String(cfg.model || '').replace(/^models\//, ''), MODEL_MAIN, MODEL_BACKUP].filter(function (m, i, a) { return m && /live/i.test(m) && a.indexOf(m) === i; });
         if (!s.models.length) s.models = [MODEL_MAIN, MODEL_BACKUP];
         connect(s);   // 2.4.0: nối máy chủ SONG SONG với mở micro → vào cuộc gọi nhanh hơn
@@ -247,7 +247,7 @@
       ws.onopen = function () {
         ws.send(JSON.stringify({ setup: {
           model: 'models/' + s.models[s.mi],
-          generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: s.voice } } } },
+          generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: LOCKED_VOICE } } } },
           systemInstruction: { parts: [{ text: persona() }] }, tools: tools(), inputAudioTranscription: {}, outputAudioTranscription: {},
           realtimeInputConfig: { automaticActivityDetection: { disabled: false, startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH', endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH', prefixPaddingMs: 200, silenceDurationMs: 520 }, activityHandling: 'START_OF_ACTIVITY_INTERRUPTS' },
           sessionResumption: s.resume ? { handle: s.resume } : {}, contextWindowCompression: { slidingWindow: {} } } }));

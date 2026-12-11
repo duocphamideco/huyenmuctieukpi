@@ -7,7 +7,7 @@
    Không sửa code trang; chỉ bấm đúng các nút người dùng vẫn bấm và đọc trạng thái để biết bước đã xong. */
 (function () {
   'use strict';
-  var VER = '2.17.2';
+  var VER = '2.18.0';
   var prior = window.__IDECO_MKT_AGENT;
   if (prior && prior.ver === VER) return;
   if (prior) { try { prior.dispose(); } catch (_) {} }
@@ -492,6 +492,12 @@
   }
   /* Hỏi người dùng bằng nút bấm; trả về value. Dừng → ném AbortErr. */
   var PENDING_ASK = null;
+  /* v2.18.0: hộp chờ tự vẽ (chọn ảnh, hàng chờ) cũng đăng ký câu hỏi → Chat / HUYỀN LIVE trả lời được, không còn chờ treo. */
+  function setPending(box, options, done, extra) {
+    var q = box.textContent.replace(/\s+/g, ' ').trim().slice(0, 600);
+    PENDING_ASK = Object.assign({ box: box, q: q, options: options.map(function (o) { return { label: o.label, value: o.value, primary: !!o.primary }; }), done: done }, extra || {});
+  }
+  function clearPending(box) { if (PENDING_ASK && PENDING_ASK.box === box) PENDING_ASK = null; }
   function ask(html, options, extra) {
     return new Promise(function (resolve, reject) {
       var box = say(html + (extra || '') + '<div class="ch"></div>');
@@ -2056,10 +2062,12 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
     }).filter(function (x) { return x.cover >= 0.6; }).sort(function (a, b) { return b.s - a.s; });
     // gộp các dòng cùng tên (cùng thuốc, nhiều dòng giá)
     var seen = {}, list = [];
-    scored.forEach(function (x) { var k = fold(x.r.name + '|' + x.r.dosage); if (!seen[k]) { seen[k] = 1; list.push(x); } });
+    scored.forEach(function (x) { var k = fold(x.r.name + '|' + x.r.dosage + '|' + (x.r.pack || '') + '|' + (x.r.ideco || '')); if (!seen[k]) { seen[k] = 1; list.push(x); } });
     var best = list[0], second = list[1];
     var ambiguous = !!(best && second && best.s - second.s < 0.05);
-    return { list: list.slice(0, 6), best: best, ambiguous: ambiguous };
+    // cùng tên + hàm lượng, chỉ khác quy cách/giá → vẫn cho chọn ở 👀 Duyệt, nhưng ⚡ Tự động lấy dòng đầu
+    var sameDrug = !!(best && second && fold(best.r.name + '|' + best.r.dosage) === fold(second.r.name + '|' + second.r.dosage));
+    return { list: list.slice(0, 10), best: best, ambiguous: ambiguous, sameDrug: sameDrug };
   }
 
 
@@ -2189,20 +2197,36 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
     var s = step('Mở bảng tra cứu 📊 Danh Mục Thuốc (TRACUU_BAOGIA_V9)');
     if (!$f('#excelMask').classList.contains('show')) await click($f('#btnExcel'), 'Danh Mục Thuốc');
     await waitFor(function () { return $f('#excelMask').classList.contains('show'); }, { what: 'mở Danh Mục Thuốc' });
-    var chip = $f('#fbChipFb'); if (chip && !chip.classList.contains('on') && fx('EX.step') === 2) await click(chip, 'nguồn realtime');
+    // v2.18.0: KHÔNG dùng bản lưu tạm (có thể cũ/thiếu trên điện thoại) — tải lại TOÀN BỘ danh mục từ máy chủ rồi mới chọn thuốc.
+    var rt = null; try { rt = FW().__DANHMUC_RT; } catch (_) {}
+    var fresh = false, total = 0;
+    if (rt && rt.FB && typeof rt.refresh === 'function') {
+      var chip = $f('#fbChipFb'); if (chip && !chip.classList.contains('on')) await click(chip, 'nguồn realtime');
+      s.note('Đang tải danh mục MỚI NHẤT, đầy đủ từ máy chủ…');
+      var at0 = rt.FB.at;
+      for (var tr = 0; tr < 2 && !fresh; tr++) {
+        try { await Promise.race([Promise.resolve(rt.refresh(false)), sleep(25000)]); } catch (_) {}
+        fresh = rt.FB.state !== 'error' && rt.FB.state !== 'loading' && rt.FB.rows.length > 0 && (rt.FB.at !== at0 || rt.FB.state === 'live' || rt.FB.state === 'poll');
+        checkAbort();
+      }
+      total = rt.FB.rows.length;
+      if (total) { try { rt.loadIntoEX(false); } catch (_) {} }
+    }
     var clickedAt = 0;
     await waitFor(function () {
-      if (fx('EX.step') === 2 && fx('EX.data.length') > 0) return true;
-      var go = $f('#fbCardGo'), rt = FW().__DANHMUC_RT;
-      if (go && !go.disabled && visible(go) && Date.now() - clickedAt > 4000 && (!rt || rt.FB.rows.length || !clickedAt)) { clickedAt = Date.now(); flash(go); go.click(); }
-      s.note(rt ? (rt.FB.state === 'loading' ? 'Đang tải danh mục…' : rt.FB.rows.length + ' sản phẩm') : '');
+      if (fx('EX.step') === 2 && fx('EX.data.length') > 0 && (!total || fx('EX.data.length') >= total)) return true;
+      var go = $f('#fbCardGo'), rt2 = FW().__DANHMUC_RT;
+      if (go && !go.disabled && visible(go) && Date.now() - clickedAt > 4000 && (!rt2 || rt2.FB.rows.length || !clickedAt)) { clickedAt = Date.now(); flash(go); go.click(); }
+      if (rt2 && total && rt2.FB.rows.length && fx('EX.data.length') < rt2.FB.rows.length) { try { rt2.loadIntoEX(false); } catch (_) {} }
+      s.note(rt2 ? (rt2.FB.state === 'loading' ? 'Đang tải danh mục…' : rt2.FB.rows.length + ' sản phẩm') : '');
       return false;
     }, { timeout: 70000, interval: 400, what: 'tải danh mục thuốc' });
     // Bỏ chọn cũ & % CK cũ để không lẫn sản phẩm lần trước
     fx('EX.discounts={}');
     var clr = $f('#btnClearSel'); if (clr) await click(clr, 'LÀM MỚI'); else fx('EX.selected=new Set();renderExTable();renderExFoot();');
+    try { fx('EX.search="";'); } catch (_) {}
     var n = fx('EX.data.length');
-    s.ok(n + ' dòng sản phẩm');
+    s.ok(n + ' dòng sản phẩm' + (rt ? (fresh ? ' · bản mới nhất từ máy chủ ✓' : ' · ⚠️ chưa tải được máy chủ, đang dùng bản lưu tạm') : ''));
     return fx('EX.data.map(function(r,i){var m=EX.mapping;return {i:i,name:String(r[m.name]||"").trim(),dosage:String(r[m.dosage]||"").trim(),pack:String(r[m.packaging]||"").trim(),maker:String(r[m.manufacturer]||"").trim(),list:String(r[m.listPrice]||"").trim(),ideco:String(r[m.idecoPrice]||"").trim()};}).filter(function(x){return x.name;})');
   }
 
@@ -2226,10 +2250,10 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
           var hit = 0; qw.forEach(function (t) { if (t.length >= 4 && nt.some(function (n) { return tokSim(t, n) >= 0.75; })) hit++; });
           return { r: r, s: hit };
         }).filter(function (x) { return x.s > 0; }).sort(function (a, b) { return b.s - a.s; });
-        var seenR = {}; ranked = ranked.filter(function (x) { var k = fold(x.r.name + '|' + x.r.dosage); if (seenR[k]) return false; seenR[k] = 1; return true; }).slice(0, 5);
+        var seenR = {}; ranked = ranked.filter(function (x) { var k = fold(x.r.name + '|' + x.r.dosage); if (seenR[k]) return false; seenR[k] = 1; return true; }).slice(0, 10);
         if (ranked.length === 1 && mode === 'auto') { picked.push({ row: ranked[0].r, discount: item.discount }); continue; }
         if (ranked.length) {
-          var ro = ranked.map(function (x, i) { return { label: x.r.name + (x.r.dosage ? ' · ' + x.r.dosage : '') + (x.r.ideco ? ' · ' + x.r.ideco : ''), value: String(i), primary: i === 0 }; });
+          var ro = ranked.map(function (x, i) { return { label: x.r.name + (x.r.dosage ? ' · ' + x.r.dosage : '') + (x.r.pack ? ' · ' + x.r.pack : '') + (x.r.ideco ? ' · ' + x.r.ideco : ''), value: String(i), primary: i === 0 }; });
           ro.push({ label: 'Bỏ qua', value: 'skip' });
           var ra = await ask('Trên bảng Danh Mục Thuốc chưa có đúng tên <b>' + esc(item.catName || item.query) + '</b>. Anh chọn dòng đúng:', ro);
           if (ra !== 'skip') { var rr = ranked[+ra].r; if (!picked.some(function (p) { return p.row.i === rr.i; })) picked.push({ row: rr, discount: item.discount }); }
@@ -2242,14 +2266,12 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
         var inCmd = rows.filter(function (r) { var n = fold(r.name); return n.length >= 4 && fr.indexOf(n) >= 0 && !picked.some(function (p) { return p.row.i === r.i; }); })
           .sort(function (a, b) { return b.name.length - a.name.length; })[0];
         if (inCmd) { picked.push({ row: inCmd, discount: item.discount }); continue; }
-        say('🔍 Không tìm thấy <b>' + esc(item.query) + '</b> trong Danh Mục Thuốc.', 'warn');
-        var v = await ask('Anh muốn làm gì?', [{ label: 'Bỏ qua sản phẩm này', value: 'skip' }, { label: '⏹ Dừng', value: 'stop' }]);
-        if (v === 'stop') throw AbortErr();
+        say('🔍 Không tìm thấy <b>' + esc(item.query) + '</b> trong Danh Mục Thuốc — Huyền bỏ qua SP này và làm tiếp (không dừng).', 'warn');
         continue;
       }
-      if (m.ambiguous && mode !== 'auto' || (m.ambiguous && m.best.s - m.list[1].s < 0.01)) {
-        var html = 'Có nhiều thuốc khớp <b>' + esc(item.query) + '</b>. Anh chọn đúng sản phẩm:';
-        var opts = m.list.map(function (x, i) { return { label: x.r.name + (x.r.dosage ? ' · ' + x.r.dosage : '') + (x.r.ideco ? ' · ' + x.r.ideco : ''), value: String(i), primary: i === 0 }; });
+      if (m.ambiguous && !m.sameDrug && (mode !== 'auto' || m.best.s - m.list[1].s < 0.01)) {
+        var html = 'Có ' + m.list.length + ' dòng khớp <b>' + esc(item.query) + '</b> trong Danh Mục Thuốc. Anh chọn đúng sản phẩm:';
+        var opts = m.list.map(function (x, i) { return { label: x.r.name + (x.r.dosage ? ' · ' + x.r.dosage : '') + (x.r.pack ? ' · ' + x.r.pack : '') + (x.r.ideco ? ' · ' + x.r.ideco : ''), value: String(i), primary: i === 0 }; });
         opts.push({ label: 'Bỏ qua', value: 'skip' });
         var a = await ask(html, opts);
         if (a === 'skip') continue;
@@ -2350,88 +2372,159 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
   function askImageRecovery(p, why, candidates) {
     return new Promise(function (resolve, reject) {
       var safe = (candidates || []).filter(function (c) { return /^https?:\/\//i.test(c.url || '') || /^data:image\//i.test(c.url || ''); }).slice(0, 18);
-      var box = say('🖼 <b>Chưa xác minh được ảnh đúng cho ' + esc(p.formName) +
+      var box = say('🖼 <b>Chọn ảnh hộp thuốc cho ' + esc(p.formName) +
         (p.row && p.row.dosage ? ' · ' + esc(p.row.dosage) : '') + '</b>.<br>' +
         esc(why || 'AI chưa nhận diện chắc chắn tên và hàm lượng.') +
-        '<br><b>Chọn ảnh phù hợp trong danh sách, hoặc tải ảnh hộp thuốc từ máy lên.</b> Huyền sẽ chờ tại bước này, không xóa các sản phẩm đã làm.', 'warn');
+        '<br><b>Bấm 1 ảnh đúng là Huyền gắn ảnh và chạy tiếp ngay</b> (hoặc tải ảnh hộp thuốc từ máy).', 'warn');
       var pane = document.createElement('div');
       pane.innerHTML = '<div style="font-size:12px;color:#64748b;margin:7px 0">' +
-        (safe.length ? 'Ảnh tìm được (' + safe.length + ' ảnh đầu) — nhấp một ảnh để chọn:' : 'Chưa có ảnh phù hợp trong kết quả tìm kiếm.') + '</div>' +
-        '<div class="gr" style="max-height:245px;overflow:auto;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px">' + safe.map(function (c) {
-          return '<button type="button" data-recover-idx="' + c.i + '" title="' + esc(c.title || c.src || 'Chọn ảnh này') +
+        (safe.length ? 'Ảnh tìm được (' + safe.length + ' ảnh) — bấm vào ảnh đúng:' : 'Chưa có ảnh phù hợp trong kết quả tìm kiếm.') + '</div>' +
+        '<div class="gr" style="max-height:260px;overflow:auto;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px">' + safe.map(function (c, k) {
+          return '<button type="button" data-recover-k="' + k + '" title="' + esc(c.title || c.src || 'Chọn ảnh này') +
             '" style="min-height:86px;border:2px solid #e2e8f0;border-radius:10px;overflow:hidden;background:#fff;cursor:pointer;position:relative">' +
             '<img src="' + esc(c.url) + '" referrerpolicy="no-referrer" loading="lazy" style="width:100%;height:76px;object-fit:contain;background:#fff">' +
-            '<span style="display:block;font-size:10px;color:#475569;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Ảnh ' + (c.i + 1) + ' · ' + esc(c.src || 'Web') + '</span></button>';
+            '<span style="display:block;font-size:10px;color:#475569;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Ảnh ' + (k + 1) + ' · ' + esc(c.src || 'Web') + '</span></button>';
         }).join('') + '</div>' +
         '<label style="display:flex;align-items:center;gap:8px;padding:10px;margin-top:10px;background:#fff7ed;border:1.5px dashed #fb923c;border-radius:10px;cursor:pointer;font-weight:750;color:#9a3412">' +
         '📎 Tải ảnh hộp thuốc từ máy <input data-recover-file type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/*" style="display:none"></label>' +
         '<div data-recover-status style="margin:6px 0;font-size:12px;font-weight:700;color:#166534">Chưa chọn ảnh</div>' +
         '<div class="ch" style="display:flex;flex-wrap:wrap;gap:6px">' +
-        '<button type="button" data-recover-act="continue" class="p" disabled>▶ Tiếp tục tạo poster</button>' +
         '<button type="button" data-recover-act="retry">🔍 Tìm rộng hơn</button>' +
         '<button type="button" data-recover-act="skip">Bỏ qua sản phẩm</button>' +
         '<button type="button" data-recover-act="stop">⏹ Dừng</button></div>';
       box.appendChild(pane); scroll();
-      var chosen = null, file = null, ended = false;
-      var go = pane.querySelector('[data-recover-act="continue"]');
+      var ended = false, watch = 0;
       var status = pane.querySelector('[data-recover-status]');
-      function update() {
-        go.disabled = !chosen && !file;
-        status.textContent = file ? '✅ Đã tải: ' + file.name + ' — bấm Tiếp tục tạo poster' :
-          chosen ? '✅ Đã chọn ảnh ' + (chosen.i + 1) + ' — bấm Tiếp tục tạo poster' : 'Chưa chọn ảnh';
-        pane.querySelectorAll('[data-recover-idx]').forEach(function (b) {
-          b.style.borderColor = chosen && +b.dataset.recoverIdx === chosen.i ? '#ea580c' : '#e2e8f0';
-          b.style.boxShadow = chosen && +b.dataset.recoverIdx === chosen.i ? '0 0 0 2px #fed7aa' : 'none';
-        });
+      var before = ''; try { before = String(fx('cur().imageBase64||""')).slice(-64); } catch (_) {}
+      var siteSel = -2, busySince = 0;
+      function finish(v) {
+        if (ended) return;
+        ended = true; clearInterval(watch); clearPending(box);
+        pane.querySelectorAll('button, input').forEach(function (b) { b.disabled = true; });
+        if (run) run.pending = null;
+        if (v === 'stop') reject(AbortErr()); else resolve(v);
       }
-      pane.querySelectorAll('[data-recover-idx]').forEach(function (b) {
-        b.onclick = function () { chosen = safe.find(function (c) { return c.i === +b.dataset.recoverIdx; }) || null; file = null; update(); };
-      });
+      function pickK(k) {
+        var c = safe[k]; if (!c) return;
+        pane.querySelectorAll('[data-recover-k]').forEach(function (b) { var on = +b.dataset.recoverK === k; b.style.borderColor = on ? '#ea580c' : '#e2e8f0'; b.style.boxShadow = on ? '0 0 0 2px #fed7aa' : 'none'; });
+        status.textContent = '⏳ Đã chọn ảnh ' + (k + 1) + ' — Huyền đang gắn ảnh và chạy tiếp…';
+        finish({ type: 'candidate', candidate: Object.assign({}, c, { pos: k }) });
+      }
+      pane.querySelectorAll('[data-recover-k]').forEach(function (b) { b.onclick = function () { pickK(+b.dataset.recoverK); }; });
       pane.querySelector('[data-recover-file]').onchange = function (e) {
         var f = e.target.files && e.target.files[0];
         if (!f) return;
-        if (!/^image\//i.test(f.type) || f.size > 15 * 1024 * 1024) {
-          status.textContent = '⚠️ Chỉ chọn ảnh JPG, PNG, WebP (tối đa 15 MB).'; return;
-        }
-        file = f; chosen = null; update();
+        if (!/^image\//i.test(f.type) || f.size > 15 * 1024 * 1024) { status.textContent = '⚠️ Chỉ chọn ảnh JPG, PNG, WebP (tối đa 15 MB).'; return; }
+        status.textContent = '⏳ Đã nhận ' + f.name + ' — Huyền đang gắn ảnh…';
+        finish({ type: 'upload', file: f });
       };
-      function done(action) {
+      pane.querySelectorAll('[data-recover-act]').forEach(function (b) { b.onclick = function () { finish(b.dataset.recoverAct === 'stop' ? 'stop' : { type: b.dataset.recoverAct }); }; });
+      // Trả lời từ tab Chat / HUYỀN LIVE: "Ảnh 2", "tìm rộng hơn", "bỏ qua", "dừng"
+      var opts = safe.slice(0, 9).map(function (c, k) { return { label: 'Ảnh ' + (k + 1), value: 'k' + k, primary: k === 0 }; })
+        .concat([{ label: '🔍 Tìm rộng hơn', value: 'retry' }, { label: 'Bỏ qua sản phẩm', value: 'skip' }, { label: '⏹ Dừng', value: 'stop' }]);
+      setPending(box, opts, function (v) {
+        if (/^k\d+$/.test(String(v))) pickK(+String(v).slice(1));
+        else finish(v === 'stop' ? 'stop' : { type: v });
+      }, { kind: 'image', thumbs: safe.slice(0, 9).map(function (c) { return c.url; }) });
+      if (run) run.pending = function () { finish('stop'); };
+      // Anh chọn ảnh/bấm DÙNG ẢNH ĐÃ CHỌN ngay trên trang TẠO POSTER → Huyền nhận biết và chạy tiếp, không treo.
+      watch = setInterval(function () {
         if (ended) return;
-        ended = true;
-        pane.querySelectorAll('button, input').forEach(function (b) { b.disabled = true; });
-        if (run) run.pending = null;
-        if (action === 'stop') reject(AbortErr());
-        else if (action === 'continue') resolve(file ? { type: 'upload', file: file } : { type: 'candidate', candidate: chosen });
-        else resolve({ type: action });
-      }
-      pane.querySelectorAll('[data-recover-act]').forEach(function (b) {
-        b.onclick = function () { if (b.dataset.recoverAct === 'continue' && !file && !chosen) return; done(b.dataset.recoverAct); };
-      });
-      if (run) run.pending = function () { done('stop'); };
+        try {
+          var nowImg = String(fx('cur().imageBase64||""'));
+          if (nowImg && nowImg.slice(-64) !== before && +fx('activeTab') === +p.tab) { status.textContent = '✅ Đã nhận ảnh anh gắn trên trang — chạy tiếp.'; finish({ type: 'applied' }); return; }
+          var si = +fx('drugImgState.selectedIndex'), busy = !!fx('drugImgState.busy');
+          if (si >= 0 && busy) {
+            if (!busySince) busySince = Date.now();
+            if (Date.now() - busySince > 10000) { // trang lấy ảnh gốc quá lâu → Huyền tự lấy ảnh qua đường nhanh
+              var live = drugImageCandidates().find(function (x) { return x.i === si; });
+              if (live) { status.textContent = '⚡ Trang lấy ảnh quá lâu — Huyền lấy ảnh ' + (si + 1) + ' qua đường nhanh…'; finish({ type: 'candidate', candidate: live }); return; }
+            }
+          } else busySince = 0;
+          if (si !== siteSel) { siteSel = si; if (si >= 0) status.textContent = 'Anh đã chọn ảnh ' + (si + 1) + ' trên trang — bấm DÙNG ẢNH ĐÃ CHỌN hoặc bấm ảnh ở đây.'; }
+        } catch (_) {}
+      }, 700);
     });
   }
   /* Dùng đúng lựa chọn trên trang, kiểm tra ảnh đã được ghi vào sản phẩm trước khi cho chạy prompt. */
+  function blobToDataUrl(b) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(r.result); }; r.onerror = rej; r.readAsDataURL(b); }); }
+  async function fetchImgData(u, ms) {
+    var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, ms);
+    try {
+      var r = await fetch(u, { cache: 'no-store', signal: ctl.signal, referrerPolicy: 'no-referrer' });
+      if (!r.ok) return '';
+      var b = await r.blob();
+      if (!b || !b.size || (b.type && !/^image\//i.test(b.type))) return '';
+      var d = await blobToDataUrl(b);
+      return /^data:image\//i.test(d) ? d : (/^data:/i.test(d) ? d.replace(/^data:[^;,]*/, 'data:image/jpeg') : '');
+    } catch (_) { return ''; } finally { clearTimeout(tm); }
+  }
+  function okImgData(v) { v = String(v || ''); if (/^data:image\//i.test(v)) return v; if (/^[A-Za-z0-9+/=\s]{300,}$/.test(v.slice(0, 400))) return 'data:image/png;base64,' + v.replace(/\s+/g, ''); return ''; }
+  function firstOk(list, ms) {
+    return new Promise(function (res) {
+      var left = list.length, over = false;
+      var tm = setTimeout(function () { if (!over) { over = true; res(''); } }, ms);
+      function one(v) { if (over) return; if (v) { over = true; clearTimeout(tm); res(v); return; } if (--left <= 0) { over = true; clearTimeout(tm); res(''); } }
+      list.forEach(function (pr) { Promise.resolve(pr).then(one, function () { one(''); }); });
+    });
+  }
+  /* v2.18.0: lấy ảnh gốc qua 4 đường SONG SONG (bộ tìm ảnh của trang, tải thẳng, 2 máy chủ chuyển ảnh) — đường nào xong trước dùng luôn, tối đa 25 giây. */
+  async function fetchImageDataUrl(url) {
+    if (/^data:image\//i.test(url || '')) return url;
+    var W = FW(), enc = encodeURIComponent(url), list = [];
+    try { if (W && W.MIE && W.MIE.toBase64) list.push(Promise.resolve().then(function () { return W.MIE.toBase64(url); }).then(okImgData)); } catch (_) {}
+    list.push(fetchImgData(url, 15000));
+    list.push(sleep(300).then(function () { return fetchImgData('https://wsrv.nl/?url=' + enc + '&output=jpg&w=1600&we', 20000); }));
+    list.push(sleep(800).then(function () { return fetchImgData('https://images.weserv.nl/?url=' + enc + '&output=jpg&w=1600&we', 20000); }));
+    return firstOk(list, 25000);
+  }
+  /* Ảnh quá lớn làm bước tạo prompt chậm/treo trên điện thoại → thu về tối đa 1600px. */
+  async function shrinkDataUrl(d) {
+    try {
+      var img = await new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = rej; im.src = d; });
+      var W0 = img.naturalWidth || img.width, H0 = img.naturalHeight || img.height;
+      if (!W0 || !H0) return d;
+      var k = Math.min(1, 1600 / Math.max(W0, H0));
+      if (k >= 1 && d.length < 1800000) return d;
+      var cv = document.createElement('canvas'); cv.width = Math.max(1, Math.round(W0 * k)); cv.height = Math.max(1, Math.round(H0 * k));
+      var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.drawImage(img, 0, 0, cv.width, cv.height);
+      return cv.toDataURL('image/jpeg', 0.92);
+    } catch (_) { return d; }
+  }
+  function setImageDirect(data, idx) {
+    var W = FW(); W.__hkpiImg = data;
+    fx('(function(){var d=window.__hkpiImg;delete window.__hkpiImg;try{if(' + (+idx) + '>=0)drugImgState.selectedIndex=' + (+idx) + ';}catch(_){}setProductImage(d,drugImgMimeFromDataUrl(d));try{drugImgState.busy=false;}catch(_){}try{closeMask("drugImgMask");}catch(_){}try{toast("Đã gắn ảnh vào Sản phẩm "+activeTab+" ✓");}catch(_){}return true;})()');
+  }
+  /* Dùng đúng lựa chọn, kiểm tra ảnh đã được ghi vào sản phẩm trước khi cho chạy prompt. */
   async function applyFoundDrugImage(p, c, s) {
     if (!c) return false;
     try {
-      var card = $f('#drugImgGrid [data-imgidx="' + c.i + '"]');
-      if (!card) { s.note('Ảnh vừa tìm đã thay đổi. Anh thử tìm lại.'); return false; }
-      await click(card, 'ảnh thuốc ' + (c.i + 1));
-      await sleep(500);
-      if (+fx('drugImgState.selectedIndex') !== +c.i) {
-        await click(card, 'ảnh thuốc ' + (c.i + 1)); await sleep(350);
+      if (+fx('activeTab') !== +p.tab) await gotoTab(p.tab);
+      var no = (c.pos != null ? c.pos : c.i) + 1;
+      s.note('⚡ Đang lấy ảnh gốc ' + no + '…');
+      var data = await fetchImageDataUrl(c.url);
+      checkAbort();
+      if (!data) { // đường dự phòng: nút DÙNG ẢNH ĐÃ CHỌN của trang (giới hạn 20 giây, không chờ mãi)
+        try { fx('drugImgState.busy=false'); } catch (_) {}
+        var card = $f('#drugImgGrid [data-imgidx="' + c.i + '"]');
+        if (!card) { s.note('Không tải được ảnh này. Anh chọn ảnh khác hoặc tải ảnh từ máy.'); return false; }
+        await click(card, 'ảnh thuốc ' + (c.i + 1)); await sleep(300);
+        var use = $f('#drugImgUse');
+        if (!use || use.disabled) return false;
+        var prev = String(fx('cur().imageBase64||""')).slice(-64);
+        await click(use, 'DÙNG ẢNH ĐÃ CHỌN');
+        var ok = await waitFor(function () { var u = String(fx('cur().imageBase64||""')); return !!u && u.slice(-64) !== prev; }, { timeout: 20000, interval: 350, what: 'gắn ảnh' }).catch(function (e) { if (e.abort) throw e; return false; });
+        try { fx('drugImgState.busy=false'); } catch (_) {}
+        if (!ok) return false;
+      } else {
+        data = await shrinkDataUrl(data);
+        setImageDirect(data, c.i);
+        if (!fx('!!cur().imageBase64')) return false;
       }
-      if (+fx('drugImgState.selectedIndex') !== +c.i) return false;
-      var use = await waitFor(function () { var b = $f('#drugImgUse'); return b && !b.disabled && b; }, { timeout: 9000, what: 'nút DÙNG ẢNH ĐÃ CHỌN' });
-      var previousImage = fx('cur().imageBase64||""');
-      await click(use, 'DÙNG ẢNH ĐÃ CHỌN');
-      await waitFor(function () {
-        var updated = fx('cur().imageBase64||""');
-        return !!updated && (updated !== previousImage || !previousImage);
-      }, { timeout: 45000, interval: 350, what: 'ảnh đã chọn được ghi vào sản phẩm' });
+      closeDrugImageMask();
       p.imgPicked = c;
-      delete p.deferredImage; // v2.6.5: xác nhận đã có ảnh, mở khóa bước tạo prompt của hàng chờ
-      s.ok('Đã gắn ảnh ' + (c.i + 1) + ' · ' + (c.src || 'nguồn tìm kiếm'));
+      delete p.deferredImage; // xác nhận đã có ảnh, mở khóa bước tạo prompt của hàng chờ
+      s.ok('Đã gắn ảnh ' + no + ' · ' + (c.src || 'nguồn tìm kiếm'));
       return true;
     } catch (e) {
       if (e.abort) throw e;
@@ -2463,7 +2556,7 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
     var maker = p.row && p.row.maker || '';
     // Đánh giá TẤT CẢ ảnh theo văn bản để xếp thứ tự; không loại trước khi AI xem ảnh.
     // Xem nhiều lượt 6 ảnh, tối đa 18 ảnh thay vì chỉ 8 ảnh đầu như bản cũ.
-    var verifiedTried = false;
+    var verifiedTried = false, triedRelax = false;
     for (;;) {
       checkAbort();
       var ranked = list.slice().map(function (c) { c.ts = imgTextScore(c, want + (dosage ? ' ' + dosage : '')); return c; })
@@ -2471,11 +2564,12 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
       if (ranked.length && !plan.pickImage && !verifiedTried) {
         var ep = visionEndpoint();
         if (ep) {
-          for (var k = 0; k < Math.min(ranked.length, 18); k += 6) {
+          for (var k = 0; k < Math.min(ranked.length, 12); k += 6) {
             checkAbort();
             var batch = ranked.slice(k, k + 6);
-            s.note('🧠 AI xem ảnh ' + (k + 1) + '–' + (k + batch.length) + '/' + Math.min(ranked.length, 18) + ' (ảnh rõ hơn để đọc hàm lượng)…');
+            s.note('🧠 AI xem ảnh ' + (k + 1) + '–' + (k + batch.length) + '/' + Math.min(ranked.length, 12) + ' (ảnh rõ hơn để đọc hàm lượng)…');
             var ai = await aiPickImage(batch, want + (dosage ? ' · Hàm lượng/quy cách: ' + dosage : '') + (maker ? ' · Nhà sản xuất: ' + maker : ''));
+            if (ai && ai.types) ai.types.forEach(function (t, ii) { if (batch[ii] && /^(vi|to|khac)$/.test(t)) batch[ii].bad = true; if (batch[ii] && /^(hop|chai)$/.test(t)) batch[ii].boxy = true; });
             if (!ai) { reason = 'Dịch vụ AI chưa phản hồi hoặc không đọc được ảnh. Chọn ảnh thủ công để tiếp tục.'; break; }
             if (ai.best > 0) {
               var approved = [batch[ai.best - 1]].concat((ai.ok || []).map(function (n) { return batch[n - 1]; }).filter(Boolean));
@@ -2502,14 +2596,31 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
         } catch (e) { if (e.abort) throw e; reason = 'Đang chờ người dùng tải ảnh từ máy. ' + (e.message || e); }
       }
       if (!list.length && !reason) reason = 'Chưa có ảnh trong kết quả tìm kiếm.';
-      if (mode === 'auto' && !plan.pickImage) {
-        p.deferredImage = { reason: reason || 'AI chưa xác minh được ảnh đúng', kind: ranked.length ? 'uncertain' : 'missing', at: Date.now() };
+      if (!plan.pickImage) {
+        // v2.18.0 — TỰ CHỌN ẢNH ở MỌI chế độ: không hỏi, không dừng. Ưu tiên ảnh AI thấy là hộp/chai, bỏ ảnh AI thấy là vỉ/tờ rơi, rồi theo điểm tên + hàm lượng.
+        var pool = ranked.filter(function (c) { return c.boxy; }).concat(ranked.filter(function (c) { return !c.boxy && !c.bad; }), ranked.filter(function (c) { return c.bad; })).slice(0, 8);
+        for (var ai2 = 0; ai2 < pool.length; ai2++) {
+          checkAbort();
+          s.note('⚡ Tự chọn ảnh khớp nhất (' + (ai2 + 1) + '/' + pool.length + ')…');
+          if (await applyFoundDrugImage(p, pool[ai2], s)) { p.imgAuto = true; s.ok('⚡ Tự chọn ảnh ' + (pool[ai2].i + 1) + (pool[ai2].boxy ? ' (AI thấy là hộp thuốc)' : ' (khớp tên/hàm lượng nhất)') + ' → tạo prompt luôn'); return; }
+        }
+        if (!triedRelax) {
+          triedRelax = true; reason = '';
+          s.note('Chưa có ảnh tải được — tự TÌM RỘNG HƠN…');
+          try { list = await searched(true); verifiedTried = false; } catch (e) { if (e.abort) throw e; list = []; }
+          continue;
+        }
+        p.error = 'Không tìm được ảnh hộp thuốc tải được'; p.noBox = true;
         closeDrugImageMask();
-        s.warn('⏭ Tạm chuyển vào danh sách xử lý sau — Huyền tiếp tục làm các sản phẩm đã có ảnh đúng');
+        s.warn('⏭ Không có ảnh tải được — bỏ qua SP này, Huyền làm tiếp sản phẩm khác (không dừng)');
         return;
       }
       s.warn('⏸ Chờ chọn ảnh đúng — không bỏ qua sản phẩm');
       var picked = await askImageRecovery(p, reason, ranked);
+      if (picked.type === 'applied') {
+        closeDrugImageMask(); delete p.deferredImage; p.imgByUser = true;
+        p.imgPicked = { manual: true, src: 'Ảnh anh gắn trên trang' }; s.ok('✅ Đã nhận ảnh anh chọn — tiếp tục tạo prompt'); return;
+      }
       if (picked.type === 'skip') {
         p.error = 'Người dùng chọn bỏ qua vì không có ảnh phù hợp'; p.noBox = true;
         closeDrugImageMask(); s.warn('Đã bỏ qua theo yêu cầu'); return;
@@ -2524,12 +2635,12 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
         var added = false;
         try { added = await useUploadedImage(p, picked.file); }
         catch (e) { if (e.abort) throw e; reason = e.message || 'Trang không đọc được ảnh'; }
-        if (added) { closeDrugImageMask(); delete p.deferredImage; p.imgPicked = { manual: true, src: 'Ảnh người dùng tải lên', title: picked.file.name }; s.ok('✅ Đã nhận ảnh ' + picked.file.name + ' — tiếp tục tạo prompt'); return; }
+        if (added) { closeDrugImageMask(); delete p.deferredImage; p.imgByUser = true; p.imgPicked = { manual: true, src: 'Ảnh người dùng tải lên', title: picked.file.name }; s.ok('✅ Đã nhận ảnh ' + picked.file.name + ' — tiếp tục tạo prompt'); return; }
         reason = 'Trang TẠO POSTER chưa nhận được ảnh tải lên. Anh thử ảnh JPG/PNG khác.';
         continue;
       }
       if (picked.type === 'candidate') {
-        if (await applyFoundDrugImage(p, picked.candidate, s)) return;
+        if (await applyFoundDrugImage(p, picked.candidate, s)) { p.imgByUser = true; return; }
         reason = 'Không lấy được ảnh đã chọn từ website nguồn. Anh thử ảnh khác hoặc tải ảnh từ máy.';
         // Trang ảnh có thể đóng mask khi tải thất bại; mở lại để chọn tiếp mà không làm lại toàn bộ poster.
         if (!$f('#drugImgMask') || !$f('#drugImgMask').classList.contains('show')) {
@@ -2542,6 +2653,7 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
   }
 
   async function useUploadedImage(p, file) {
+    try { if (+fx('activeTab') !== +p.tab) await gotoTab(p.tab); var d0 = await shrinkDataUrl(await blobToDataUrl(file)); if (/^data:image\//i.test(d0)) { setImageDirect(d0, -1); if (fx('!!cur().imageBase64')) return true; } } catch (e) { if (e.abort) throw e; }
     var W = FW(), inp = $f('#upInput'); if (!inp || !W) return false;
     var before = fx('cur().imageBase64||""');
     try { var dt = new W.DataTransfer(); dt.items.add(new W.File([file], file.name || 'hop_thuoc.jpg', { type: file.type || 'image/jpeg' })); inp.files = dt.files; } catch (e) { return false; }
@@ -2594,7 +2706,7 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
       'Chỉ chọn "hop" hoặc "chai" nếu thấy chính xác tên thương mại và hàm lượng, kể cả ảnh hộp nghiêng, có vỉ thuốc đặt bên cạnh. So khớp đơn vị mg/g/ml, không nhầm 10mg với 20mg. Nếu chữ mờ/không đọc được, KHÔNG khẳng định ảnh sai; đánh dấu không chắc chắn bằng best=0 để người dùng duyệt. Không chọn "vi", "to", "khac" nếu có hộp đúng. Ưu tiên hình hộp đủ rõ, nền sạch. ' +
       'Chỉ trả JSON một dòng: {"types":["hop"|"chai"|"vi"|"to"|"khac" cho từng ảnh theo thứ tự],"best":số ảnh tốt nhất hoặc 0 nếu không có ảnh hộp/chai đúng tên,"ok":[các ảnh hộp đúng khác],"why":"ghi chú ngắn"}' }];
     cands.forEach(function (c, i) { content.push({ type: 'text', text: 'Ảnh ' + (i + 1) + (c.title ? ' — tiêu đề: ' + c.title : '') }); content.push({ type: 'image_url', image_url: { url: thumbs[i] || c.url } }); });
-    var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 45000);
+    var ctl = new AbortController(), tm = setTimeout(function () { ctl.abort(); }, 30000);
     try {
       var t = await kieOnlyCompletion([{role:'user',content:content}],ctl.signal);
       var m = String(t).match(/\{[\s\S]*\}/); if (!m) return null;
@@ -2615,7 +2727,8 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
   async function reviewImages(order, plan) {
     var ok = order.filter(function (p) { return !p.error; }); if (!ok.length) return;
     for (;;) {
-      if (mode === 'auto' && !plan.pickImage) return; // ⚡ Tự động: đã có AI kiểm tra ảnh ở bước tìm ảnh
+      if (!plan.pickImage) return; // v2.18.0: chọn ảnh xong là tạo prompt + tạo ảnh LUÔN (chỉ dừng xem ảnh khi lệnh nói "cho anh chọn ảnh")
+      if (ok.every(function (p) { return p.imgByUser; })) { step('Ảnh do anh chọn').ok('Bỏ qua bước hỏi lại — tạo prompt ngay'); return; }
       var imgs = ok.map(function (p) { return { p: p, b64: fx('(products.find(function(x){return x.id===' + p.tab + '})||{}).imageBase64||""') || '' }; });
       var grid = '<div class="gr">' + imgs.map(function (x) { return '<button data-pick="' + x.p.tab + '" title="Bấm để chọn lại ảnh SP' + x.p.tab + '">' + (x.b64 ? '<img src="' + esc(String(x.b64).indexOf('data:') === 0 ? x.b64 : 'data:image/png;base64,' + x.b64) + '">' : '<span style="font-size:11px">chưa có ảnh</span>') + '<em>SP' + x.p.tab + ' · ' + esc(x.p.formName).slice(0, 18) + '</em></button>'; }).join('') + '</div>';
       var a = await ask('🛑 Huyền <b>dừng lại trước khi tạo prompt</b>. Ảnh đã gắn đúng bao bì chưa? (bấm vào ảnh sai để chọn lại)', [{ label: '✅ Đúng hết — tạo prompt', value: 'go', primary: true }, { label: '⏹ Dừng', value: 'stop' }], grid);
@@ -2628,11 +2741,13 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
   }
 
   async function producePosterForProduct(p, plan, publishMode, index, total) {
+    var autoRetry = 1;
     for (;;) {
       try { await makeImage(p, plan); }
       catch (e) {
         if (e.abort) throw e;
-        if (publishMode === 'auto') { p.error = e.message || 'Không tạo được ảnh'; say('⚠️ SP' + p.tab + ': ' + esc(p.error) + ' — Huyền chuyển sang sản phẩm kế tiếp.', 'warn'); break; }
+        if (autoRetry-- > 0) { say('🔁 SP' + p.tab + ': tạo ảnh lỗi (' + esc(e.message || e) + ') — Huyền tự thử lại 1 lần.', 'warn'); continue; }
+        if (true) { p.error = e.message || 'Không tạo được ảnh'; say('⚠️ SP' + p.tab + ': ' + esc(p.error) + ' — Huyền chuyển sang sản phẩm kế tiếp.', 'warn'); break; }
         var r1 = await ask('❌ SP' + p.tab + ' ' + esc(p.formName) + ': ' + esc(e.message), [{ label: '🔁 Thử tạo lại', value: 'retry', primary: true }, { label: 'Bỏ qua SP này', value: 'skip' }, { label: '⏹ Dừng', value: 'stop' }]);
         if (r1 === 'stop') throw AbortErr();
         if (r1 === 'retry') continue;
@@ -2715,6 +2830,8 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
       }
       only.onchange = render;
       render();
+      var _fin = finish; finish = function (a) { clearPending(box); _fin(a); };
+      setPending(box, [{ label: '▶ Xử lý tất cả lần lượt', value: 'all', primary: true }, { label: '⏭ Bỏ qua mục chưa có ảnh', value: 'skipMissing' }, { label: '📌 Để sau', value: 'later' }, { label: '⏹ Dừng', value: 'stop' }], function (v) { finish(v); });
       if (run) run.pending = function () { finish('stop'); };
     });
   }
@@ -2807,6 +2924,8 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
     var s = step('Bấm ✨ Tạo Prompt Chuyên Nghiệp');
     var ids = order.map(function (p) { return p.tab; });
     fx('results.forEach(function(r){if(' + JSON.stringify(ids) + '.indexOf(r.id)>=0){r.status="pending";}})');
+    closeDrugImageMask(); try { fx('drugImgState.busy=false'); } catch (_) {}
+    try { if ($f('#excelMask') && $f('#excelMask').classList.contains('show')) fx('closeMask("excelMask")'); } catch (_) {}
     var t0 = Date.now();
     await click($f('#btnGenPrompts'), 'Tạo Prompt');
     await waitFor(function () {
@@ -3873,7 +3992,9 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
     }
     if (!targets.length) { say('Huyền chưa biết gửi cho ai. Anh nói rõ: <i>"cho khách mới Nhà thuốc An Bình số 0909…"</i>, <i>"cho danh sách Excel chiến dịch"</i> hoặc tên khách đã lưu.', 'warn'); return; }
     if (targets.length > ZMAX) targets = targets.slice(0, ZMAX);
-    if (!await confirmSend('📨 Gửi <b>' + chosen.length + ' poster đã chọn</b> (' + esc(chosen.map(function (x) { return x.name; }).join(', ')) + ') qua Zalo cho <b>' + from + '</b>?')) return;
+    var quick = HOST_MOBILE && targets.length <= 3;
+    if (quick) say('⚡ Gửi nhanh <b>' + chosen.length + ' poster đã chọn</b> → báo giá khung ' + quoteFrame(chosen.length) + ' ảnh cho <b>' + from + '</b>.', 'ok');
+    else if (!await confirmSend('📨 Gửi <b>' + chosen.length + ' poster đã chọn</b> (' + esc(chosen.map(function (x) { return x.name; }).join(', ')) + ') qua Zalo cho <b>' + from + '</b>?')) return;
     await quoteToTargets(targets, captionOf(text), true);
   }
   async function execute(text) {
@@ -3889,6 +4010,17 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
     var gq = grpOfText(f);
     if (gq && /bao gia|bang gia|poster/.test(f) && /gui|zalo/.test(f) && !/tao poster|lam poster/.test(f)) intent = 'gquote';
     else if (/(poster|anh|hinh|san pham) (da|dang) (chon|tich)|(da|dang) (chon|tich) (poster|anh)/.test(f) && /gui|zalo/.test(f)) intent = 'chosen';
+    // v2.18.0: đã tích poster trong Danh mục + lệnh "gửi … khách/nhà thuốc/Zalo/SĐT" → làm báo giá từ poster đã chọn và gửi ngay
+    if (intent !== 'gquote' && intent !== 'chosen' && intent !== 'free' && intent !== 'follow') {
+      var selN = catalogSelection().length;
+      var sendCue = /\bgui\b/.test(f) && /khach|\bkh\b|nha thuoc|quay thuoc|phong kham|cong ty|zalo|(?:^|\D)(?:0|84)\d{8,10}(?:\D|$)/.test(f);
+      var makeCue = /(tao|lam|ve|thiet ke|dung) (moi )?(poster|anh|hinh)/.test(f);
+      if (selN > 0 && selN <= 8 && sendCue && !makeCue) {
+        var pq0 = parseQuote(text);
+        var named0 = pq0.products.filter(function (x) { return !/^(poster|anh|hinh|nay|bao gia|bang gia|da chon|dang chon)\b/.test(x.query) && !(LISTS.cust.items.length && custMatch(x.query).best); });
+        if (intent === 'poster' || !named0.length || /(poster|anh|hinh|bao gia|bang gia) (nay|da chon|dang chon|da tich)/.test(f)) intent = 'chosen';
+      }
+    }
     if (intent !== 'poster') {
       run = { aborted: false, alerts: [], toasts: [], pending: null, queueOk: false };
       setBusy(true);
@@ -3993,7 +4125,8 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
     dispose: dispose,
     run: function (t) { $('tx').value = t; submit(); },
     /* v2.16 — HUYỀN LIVE */
-    pending: function () { return PENDING_ASK ? { q: PENDING_ASK.q, options: PENDING_ASK.options.map(function (o) { return { label: o.label, value: o.value, primary: o.primary }; }) } : null; },
+    pending: function () { return PENDING_ASK ? { q: PENDING_ASK.q, kind: PENDING_ASK.kind || '', thumbs: (PENDING_ASK.thumbs || []).slice(), options: PENDING_ASK.options.map(function (o) { return { label: o.label, value: o.value, primary: o.primary }; }) } : null; },
+    selectionCount: function () { return catalogSelection().length; },
     answer: function (v) { if (!PENDING_ASK) return false; var p = PENDING_ASK; p.done(v); return true; },
     logCount: function () { return lg.children.length; },
     logText: function (from) {

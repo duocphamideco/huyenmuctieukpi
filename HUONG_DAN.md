@@ -1,4 +1,12 @@
-# HUYỀN QUẢN LÝ KPI - KHÁCH HÀNG · bản điện thoại (v1.0.25)
+# HUYỀN QUẢN LÝ KPI - KHÁCH HÀNG · bản điện thoại (v1.0.26)
+
+## Mới ở 1.0.26 — Tab 🖼 Poster
+- **Tự động hoàn toàn:** chọn ảnh xong là tự tạo prompt và tạo ảnh, ở mọi chế độ (👀 Duyệt / ⚡ Tự động / 🎨 Chỉ tạo). Huyền không hỏi và không dừng. Chỉ dừng cho anh chọn ảnh khi lệnh có "cho anh chọn ảnh".
+- **Hết treo sau khi chọn ảnh:** Huyền tự lấy ảnh gốc qua 4 đường song song (tối đa 25 giây), thu ảnh nhỏ lại rồi gắn thẳng vào sản phẩm.
+- **Danh mục thuốc đầy đủ:** mỗi lệnh tải lại toàn bộ danh mục mới nhất từ máy chủ. Bảng chọn hiện tới 10 dòng, có quy cách và giá.
+- **Chọn poster → "gửi …":** tích poster trong Danh mục sản phẩm rồi gõ ở Chat hoặc nói qua LIVE, ví dụ "gửi khách hàng Bạch Liên" hoặc "gửi cho nhà thuốc An Bình số 0909…". Huyền tự dựng báo giá và mở bảng 📤 gửi Zalo ngay, không hỏi lại khi gửi từ 3 khách trở xuống.
+- **Chọn ảnh trong Chat:** khi lệnh có "cho anh chọn ảnh", Chat hiện ảnh nhỏ để bấm chọn ngay.
+- **🎙 LIVE:** khóa giọng KORE (nữ, miền Nam, dịu dàng).
 
 Ứng dụng web cài lên màn hình chính (PWA), chạy trên **Chrome Android** và **Safari iPhone/iPad**.
 Dùng chung lõi với bản máy tính (Huyền KPI 1.5.0 trong IDECO SUITE).
