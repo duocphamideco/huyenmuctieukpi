@@ -70,7 +70,8 @@
       s.textContent = '@media (max-width:560px){.hd .tt{min-width:0;flex:1}.hd .tt small{display:none}.hd .tt b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px}.hd{gap:4px;padding:8px}.hd button{width:30px;height:30px;font-size:14px}.hd .av{width:30px;height:30px}}';
       r.appendChild(s); } catch (_) {}
   }
-  async function agent() { const w = await win(); for (let i = 0; i < 60 && !w.__IDECO_MKT_AGENT; i++) await sleep(250); if (!w.__IDECO_MKT_AGENT) throw new Error('Huyền Poster chưa khởi động được trên trang.'); const a = w.__IDECO_MKT_AGENT; await autoLogin(a); return a; }
+  let lastAgent = null;
+  async function agent() { const w = await win(); for (let i = 0; i < 60 && !w.__IDECO_MKT_AGENT; i++) await sleep(250); if (!w.__IDECO_MKT_AGENT) throw new Error('Huyền Poster chưa khởi động được trên trang.'); const a = w.__IDECO_MKT_AGENT; lastAgent = a; await autoLogin(a); return a; }
   /* 1.0.25 — đã đăng nhập ứng dụng Huyền KPI thì TỰ đăng nhập Huyền Poster (cùng mật khẩu công ty), ghi nhớ 7 ngày → lệnh poster chạy luôn. */
   async function autoLogin(a) {
     try {
@@ -219,6 +220,8 @@
       if (s0.running) return { error: 'Huyền Poster đang làm dở việc trước. Anh chờ xong (xem tab 🖼 Poster) rồi gửi tiếp nhé.' };
       ag.run(q); return waitResult(ag, n0, null, onProgress, signal);
     },
+    /* 1.0.26 — tiến độ đang làm (để HUYỀN LIVE nói "anh chờ Huyền xíu, Huyền đang …") */
+    progressText() { try { const a = lastAgent; if (!a || !a.state().running) return ''; const t = String(a.logText(Math.max(0, a.logCount() - 1)) || '').trim().split('\n').pop(); return t.slice(-140); } catch (_) { return ''; } },
     busy() { try { const a = frame && frame.contentWindow && frame.contentWindow.__IDECO_MKT_AGENT; return !!(a && (a.pending() || a.state().running)); } catch (_) { return false; } },
     isPosterRequest(q) { const f = fold(q); const posterWords = /poster|ke toa|packshot|nhom thuoc|khong phai thuoc|khach (hang )?moi|(da|dang) chon|duyet (va )?dang|dang poster|anh tu do|bao gia/.test(f); if (!posterWords && /kpi|doanh so|doanh thu|chua dat hang|cong no|danh gia|hoat dong ban hang|nhan vien|cham soc khach/.test(f)) return false; return document.body.classList.contains('show-poster') || /poster|ke toa|packshot|nhom thuoc|khong phai thuoc|khach (hang )?moi|(da|dang) chon|duyet (va )?dang|dang poster|anh tu do/.test(f); }
   };

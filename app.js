@@ -264,8 +264,8 @@
     const box = stepsBox();
     if (opts.label) addStep(box, opts.label);
     const ui = {
-      progress: t => addStep(box, HDA.sanitize(t), true),
-      step: t => { if (show) addStep(box, HDA.sanitize(t)); },
+      progress: t => { HDA.lastStep = HDA.sanitize(t); addStep(box, HDA.lastStep, true); },
+      step: t => { HDA.lastStep = HDA.sanitize(t); if (show) addStep(box, HDA.lastStep); },
       // ⚡ hiện chữ dần khi AI đang viết câu trả lời
       stream: t => {
         if (!t) return;

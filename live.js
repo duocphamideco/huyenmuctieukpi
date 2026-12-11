@@ -1,5 +1,5 @@
 /* ======================================================================
- * 🎙 HUYỀN LIVE trong HUYỀN KPI MOBILE (1.0.12) — giao diện & giọng GIỐNG HUYỀN CHATBOT
+ * 🎙 HUYỀN LIVE trong HUYỀN KPI MOBILE (1.0.26 · lõi 2.4.0 — giọng nữ miền Nam cố định, 1 chạm vào cuộc gọi, tự báo tiến độ) — giao diện & giọng GIỐNG HUYỀN CHATBOT
  *  - Màn hình gọi có ảnh Huyền, KHÔNG hiện chữ trả lời; lời nói 2 bên được ghi vào khung chat (bấm 💬 Xem chat).
  *  - Giọng khóa cứng: nữ miền Nam, dịu dàng, tự nhiên (lõi dùng chung huyen-live-core.js).
  *  - Nghe yêu cầu → bộ não Huyền KPI (HDA.voiceAsk) → Huyền báo cáo lại bằng giọng nói.
@@ -25,8 +25,15 @@
     subtitle: 'Trợ lý IDECO · Trò chuyện trực tiếp',
     workletUrl: () => new URL('live-pcm.js', location.href).href,
     mountLauncher(btn) { const tpl = $('#tplBtn'); if (tpl && tpl.parentNode) tpl.parentNode.insertBefore(btn, tpl.nextSibling); else document.body.appendChild(btn); btn.style.cssText += ';margin-left:6px'; },
-    role: 'VAI TRÒ: trợ lý Ban giám đốc trong ứng dụng HUYỀN QUẢN LÝ KPI - KHÁCH HÀNG (bản điện thoại, có tab 🖼 Poster). Với poster & báo giá Zalo, gọi ask_huyen bằng câu lệnh rõ ràng như: "Tạo poster dầu gội Ciclopirox 8% chiết khấu 42% chờ duyệt", "Gửi báo giá nhóm thuốc qua Zalo cho khách đang hợp tác", "Gửi báo giá nhóm không phải thuốc qua Zalo cho khách đang hợp tác", "Gửi poster đã chọn qua Zalo cho khách mới Nhà thuốc An Bình số 0909123456". Khi Huyền Poster hỏi duyệt/xác nhận gửi Zalo: đọc rõ nội dung và số khách, CHỜ người dùng trả lời rồi gọi ask_huyen với đúng câu trả lời ("gửi ngay", "huỷ", "duyệt và đăng"). Trên điện thoại: ít khách thì hiện bảng 📤 để người dùng bấm gửi Zalo; nhiều khách thì nhờ máy tính trạm tự gửi. Việc thường gặp: đánh giá KPI nhân viên theo tháng, khách hàng chưa đặt hàng, doanh số, công nợ, hoạt động bán hàng, nhắc khách đặt hàng, xuất báo cáo Excel/Word/PowerPoint.',
-    toolDescription: 'Giao việc cho bộ não Huyền KPI (tự mở website KPI, Dashboard, đánh giá KPI, khách hàng, doanh số, xuất file…). Trả về kết quả để Huyền báo cáo bằng lời.',
+    role: ['VAI TRÒ: Huyền là NHÂN VIÊN trợ lý Ban giám đốc trong ứng dụng HUYỀN QUẢN LÝ KPI - KHÁCH HÀNG trên điện thoại — làm việc thật thay cho việc gõ chat: nghe việc → xác nhận ngắn → tự thao tác → báo cáo lại như đồng nghiệp.',
+      'Việc thường gặp: khách hàng chưa đặt hàng (theo ngày hoặc cả kỳ, nhóm thuốc / không thuốc), đánh giá KPI tháng, doanh số, công nợ, hoạt động bán hàng, nhắc khách đặt hàng qua Zalo, tạo poster, gửi báo giá Zalo, xuất Excel/Word/PowerPoint.',
+      'NHÂN VIÊN KINH DOANH hiện có: Nguyễn Hương (gọi "Hương", "cô Hương") và Nguyễn Thị Diệu Ái (gọi "Ái", "Diệu Ái", "chị Ái"). Nghe tên gần giống thì hiểu là một trong hai người này.',
+      'CÁCH GIAO VIỆC cho ask_huyen: viết lại thành câu lệnh rõ, giữ NGUYÊN mốc ngày người dùng nói ("hôm qua", "hôm nay", "ngày 8/12") và tên NV. Ví dụ "khách của Hương hôm qua chưa ai đặt" → "Lọc khách hàng của Nguyễn Hương chưa đặt hàng hôm qua".',
+      'POSTER & BÁO GIÁ (tab 🖼 Poster): câu lệnh rõ như "Tạo poster UVS Oral Gel kê toa, packshot, chờ duyệt", "Gửi báo giá UVS Kids Plus cho khách Bạch Liên qua Zalo". Thiếu chiết khấu / kiểu poster / chờ duyệt hay đăng luôn thì hỏi từng ý ngắn, tóm tắt một câu rồi mới giao việc. Gửi Zalo: đọc lại tên khách và hỏi xác nhận trước.',
+      'NHẮC KH QUA ZALO: Huyền chỉ LẬP DANH SÁCH chờ duyệt, đọc tóm tắt số KH theo nhóm ưu tiên và nói rõ CHƯA gửi; người dùng bấm Duyệt & gửi trên máy. Không bao giờ nói là đã gửi Zalo khi chưa có kết quả.',
+      'KẾT QUẢ DANH SÁCH: đọc tổng số trước, rồi 3–5 mục đầu, hỏi "anh/chị muốn nghe tiếp, xuất Excel hay nhắc Zalo luôn ạ?".'].join('\n'),
+    progress: () => (window.HuyenPosterHost && HuyenPosterHost.progressText && HuyenPosterHost.progressText()) || (window.HDA && HDA.lastStep) || '',
+    toolDescription: 'Giao việc cho bộ não Huyền KPI trên điện thoại — lọc KH chưa đặt hàng, lập danh sách nhắc Zalo chờ duyệt, đánh giá KPI, doanh số, công nợ, tạo poster / gửi báo giá Zalo (tab Poster), xuất file… Trả về kết quả để Huyền báo cáo bằng lời.',
     greeting: 'Chào người dùng thật ngắn gọn, tự nhiên như trợ lý ban giám đốc (một câu) và hỏi hôm nay cần Huyền báo cáo gì.',
     userName: () => (window.HDA && HDA.settings && HDA.settings.user && HDA.settings.user.name) || '',
     isAdmin: () => false,
@@ -44,7 +51,7 @@
       };
       picker.click();
     },
-    micDeniedText: 'Cần cho phép micro: vào Cài đặt điện thoại → Chrome/Safari (hoặc ứng dụng Huyền KPI) → Micro → Cho phép, rồi bấm ▶ Bắt đầu.'
+    micDeniedText: 'Cần cho phép micro: vào Cài đặt điện thoại → Chrome/Safari (hoặc ứng dụng Huyền KPI) → Micro → Cho phép, rồi bấm lại 🎙 LIVE.'
   });
   // Kéo-thả / dán tệp khi đang ở màn hình gọi
   live.overlay.addEventListener('dragover', e => e.preventDefault());
