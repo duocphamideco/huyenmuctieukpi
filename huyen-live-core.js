@@ -12,7 +12,7 @@
   var CFG_URL = 'https://minhtriet-bb978-default-rtdb.firebaseio.com/ideco_gemini_live_config.json';
   var MODEL_MAIN = 'gemini-4-live', MODEL_BACKUP = 'gemini-3.8-live';
   var FEMALE = ['Kore']; // giọng NỮ của Huyền Chatbot
-  var LOCKED_VOICE = 'Kore'; // 2.5.0: KHÓA CỨNG giọng KORE — nữ miền Nam dịu dàng, cố định cho MỌI cuộc gọi (PC + điện thoại, IDECO SUITE + HUYỀN MOBILE); bỏ qua mọi cấu hình Firebase/cài đặt
+  var LOCKED_VOICE = 'Kore'; // 2.5.3 (vai trò/xưng hô động) · 2.5.2 (📋 Mẫu lệnh) · 2.5.1 (thêm busyText) · 2.5.0: KHÓA CỨNG giọng KORE — nữ miền Nam dịu dàng, cố định cho MỌI cuộc gọi (PC + điện thoại, IDECO SUITE + HUYỀN MOBILE); bỏ qua mọi cấu hình Firebase/cài đặt
   var WS_BASE = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=';
   var BRAND = 'HUYỀN OPUS 5.6';
   var PCM_WORKLET = 'class HuyenLivePCM extends AudioWorkletProcessor{constructor(){super();this.sum=0;this.weight=0;this.out=[];this.ratio=sampleRate/16000;}process(inputs){const a=inputs[0]&&inputs[0][0];if(a)for(let i=0;i<a.length;i++){let remain=1;while(remain>1e-8){const take=Math.min(remain,this.ratio-this.weight);this.sum+=a[i]*take;this.weight+=take;remain-=take;if(this.weight>=this.ratio-1e-8){this.out.push(Math.max(-1,Math.min(1,this.sum/this.weight)));this.sum=0;this.weight=0;if(this.out.length===320){const f=new Float32Array(this.out);this.port.postMessage(f,[f.buffer]);this.out=[];}}}}return true;}}registerProcessor("huyen-live-pcm",HuyenLivePCM);';
@@ -47,7 +47,12 @@
     '.hlc .st{text-align:center;font-weight:600;color:#3c5272;min-height:22px}' +
     '.hlc footer{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;padding:14px;padding-bottom:max(14px,env(safe-area-inset-bottom));border-top:1px solid #dbe4ef;background:#fff}' +
     '.hlc footer button{border:0;border-radius:12px;padding:11px 16px;font:600 14px system-ui,sans-serif;background:#e6edf7;color:#17233d;cursor:pointer}.hlc footer button:disabled{opacity:.5;cursor:default}' +
-    '.hlc footer .go{background:#0f766e;color:#fff}.hlc footer .stop{background:#f3b8c0;color:#7f1d1d}';
+    '.hlc footer .go{background:#0f766e;color:#fff}.hlc footer .stop{background:#f3b8c0;color:#7f1d1d}' +
+    '.hlc .hlc-tpl{position:absolute;left:0;right:0;bottom:0;top:72px;background:#fff;display:none;flex-direction:column;z-index:3;border-top:1px solid #dbe4ef}.hlc .hlc-tpl.on{display:flex}' +
+    '.hlc-tpl .th{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #e5ebf3}.hlc-tpl .th b{font-size:15px}.hlc-tpl .th button{margin-left:auto;border:0;border-radius:10px;padding:8px 12px;background:#e6edf7;font-weight:600;cursor:pointer}' +
+    '.hlc-tpl .nv{display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px;border-bottom:1px solid #eef2f7;font-size:12px;color:#475569;align-items:center}.hlc-tpl .nv button{border:1px solid #cbd5e1;border-radius:999px;padding:5px 11px;background:#fff;cursor:pointer;font-size:13px}.hlc-tpl .nv button.on{background:#0f766e;border-color:#0f766e;color:#fff}' +
+    '.hlc-tpl .tl{flex:1;overflow:auto;padding:8px 14px 16px}.hlc-tpl h4{margin:12px 0 6px;font-size:12px;letter-spacing:.03em;text-transform:uppercase;color:#64748b}' +
+    '.hlc-tpl .ti{display:block;width:100%;text-align:left;border:1px solid #e2e8f0;border-radius:12px;padding:10px 12px;margin:6px 0;background:#f8fafc;cursor:pointer;font:14px/1.4 system-ui,sans-serif;color:#17233d}.hlc-tpl .ti:hover{background:#ecfdf5;border-color:#99f6e4}.hlc-tpl .ti small{display:block;color:#64748b;font-size:12px;margin-top:2px}';
 
   function create(A) {
     var S = null, doc = document;
@@ -57,7 +62,7 @@
     var ov = doc.createElement('section'); ov.className = 'hlc'; ov.setAttribute('aria-label', 'Trò chuyện cùng Huyền');
     ov.innerHTML = '<header><span style="font-size:25px">☎</span><strong>Huyền nói<br><small>' + (A.subtitle || 'Trợ lý IDECO · Trò chuyện trực tiếp') + '</small></strong><button type="button" class="x" data-k="close" aria-label="Đóng cuộc gọi">✕</button></header>' +
       '<div class="m"><figure data-k="fig"><img alt="Huyền — trợ lý IDECO" src="' + A.avatar + '"></figure><div class="wave"></div><div class="st" data-k="st" role="status" aria-live="polite">Sẵn sàng · Anh bấm Bắt đầu nói để bật micro và loa.</div></div>' +
-      '<footer><button class="go" data-k="start">▶ Bắt đầu</button><button data-k="mute" disabled>🎙 Tắt micro</button><button data-k="attach" title="Gửi ảnh, PDF, Word, Excel cho Huyền">📎 Đính kèm</button><button data-k="peek" title="Xem khung chat; cuộc gọi vẫn tiếp tục">💬 Xem chat</button><button class="stop" data-k="stop" disabled>■ Kết thúc</button></footer>';
+      '<footer><button class="go" data-k="start">▶ Bắt đầu</button><button data-k="mute" disabled>🎙 Tắt micro</button><button data-k="attach" title="Gửi ảnh, PDF, Word, Excel cho Huyền">📎 Đính kèm</button>' + (A.templates ? '<button data-k="tpl" title="Mẫu lệnh — bấm để Huyền làm ngay, hoặc đọc theo để nói cho đúng">📋 Mẫu lệnh</button>' : '') + '<button data-k="peek" title="Xem khung chat; cuộc gọi vẫn tiếp tục">💬 Xem chat</button><button class="stop" data-k="stop" disabled>■ Kết thúc</button></footer>';
     doc.body.appendChild(ov);
     var K = function (k) { return ov.querySelector('[data-k="' + k + '"]'); };
     var status = function (t) { K('st').textContent = t; };
@@ -70,6 +75,41 @@
     K('start').onclick = function () { start(); };
     K('mute').onclick = function () { if (!S || !S.stream) return; S.muted = !S.muted; S.stream.getAudioTracks().forEach(function (t) { t.enabled = !S.muted; }); K('mute').textContent = S.muted ? '🎙 Bật micro' : '🎙 Tắt micro'; if (S.muted) send({ realtimeInput: { audioStreamEnd: true } }); idle(); };
     K('attach').onclick = function () { if (A.pickFiles) A.pickFiles(function (files, images) { attached(files || [], images || []); }); };
+    /* 2.5.2 — 📋 MẪU LỆNH: bảng câu lệnh mẫu kế bên 📎 Đính kèm. Bấm 1 mẫu → Huyền làm ngay (như vừa nghe nói); chọn tên NV ở trên để điền sẵn. */
+    var pendingTpl = '', tplNV = '';
+    function sendUserText(text) {
+      var tries = 0, s0 = S;
+      (function go() {
+        if (!S || S !== s0) return;
+        if ((!S.ready || S.sources.size || Date.now() - (S.userAt || 0) < 900) && ++tries < 150) { setTimeout(go, 300); return; }
+        S.userAt = Date.now();
+        send({ clientContent: { turns: [{ role: 'user', parts: [{ text: text }] }], turnComplete: true } });
+        try { A.note && A.note('user', '📋 ' + text); } catch (_) {}
+        status('Đã gửi lệnh mẫu · ' + text.slice(0, 80));
+      })();
+    }
+    if (A.templates) {
+      var tp = doc.createElement('div'); tp.className = 'hlc-tpl'; ov.appendChild(tp);
+      var renderTpl = function () {
+        var list = []; try { list = (typeof A.templates === 'function' ? A.templates() : A.templates) || []; } catch (_) {}
+        var names = []; try { names = (A.templateNames && A.templateNames()) || []; } catch (_) {}
+        if (!tplNV && names.length) tplNV = names[0];
+        var esc = function (t) { return String(t || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+        var fill = function (t) { return String(t).replace(/\{NV\}/g, tplNV || 'tên nhân viên'); };
+        var html = '<div class="th"><b>📋 Mẫu lệnh nói cho Huyền</b><button type="button" data-t="x">Đóng</button></div>';
+        if (names.length) html += '<div class="nv">Nhân viên:' + names.map(function (n) { return '<button type="button" data-nv="' + esc(n) + '" class="' + (n === tplNV ? 'on' : '') + '">' + esc(n) + '</button>'; }).join('') + '</div>';
+        var g = '';
+        html += '<div class="tl">' + list.map(function (it, i) { var h = ''; if (it.group && it.group !== g) { g = it.group; h = '<h4>' + esc(g) + '</h4>'; } return h + '<button type="button" class="ti" data-i="' + i + '">' + esc(fill(it.text)) + (it.note ? '<small>' + esc(it.note) + '</small>' : '') + '</button>'; }).join('') + '<p style="color:#64748b;font-size:12px;margin-top:10px">Bấm 1 mẫu để Huyền làm ngay, hoặc đọc to câu mẫu trong lúc gọi.</p></div>';
+        tp.innerHTML = html;
+        tp.querySelector('[data-t="x"]').onclick = function () { tp.classList.remove('on'); };
+        tp.querySelectorAll('[data-nv]').forEach(function (b) { b.onclick = function () { tplNV = b.getAttribute('data-nv'); renderTpl(); }; });
+        tp.querySelectorAll('[data-i]').forEach(function (b) { b.onclick = function () {
+          var text = fill(list[+b.getAttribute('data-i')].text); tp.classList.remove('on');
+          if (S && S.ready) sendUserText(text); else { pendingTpl = text; status('Đang kết nối · Huyền sẽ làm: ' + text.slice(0, 80)); if (!S) start(); }
+        }; });
+      };
+      K('tpl').onclick = function () { renderTpl(); tp.classList.add('on'); };
+    }
     if (A.mountLauncher) A.mountLauncher(launch);
 
     var cfgCache = null;
@@ -88,14 +128,14 @@
       var today = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' }), who = A.userName ? A.userName() : '';
       return [
         'Bạn là Huyền — trợ lý AI nữ của IDECO (Công ty TNHH TM DV Kết Giao Phát Triển Quốc Tế, phân phối dược phẩm & mỹ phẩm), đang trò chuyện TRỰC TIẾP bằng giọng nói. Hôm nay là ' + today + '.' + (who ? ' Người đang dùng: ' + who + '.' : ''),
-        A.role || '',
+        (typeof A.role === 'function' ? A.role() : A.role) || '',
         'DỮ LIỆU THẬT: mọi việc cần số liệu hay thao tác hệ thống PHẢI làm qua công cụ ask_huyen (bộ não thật của ứng dụng). Chuyển ý người dùng thành 1 yêu cầu rõ ràng bằng tiếng Việt. Không bịa số; chưa có kết quả thì nói đang kiểm tra.',
         'KHI GỌI CÔNG CỤ: nói một tiếng đệm thật ngắn tự nhiên (dạ để Huyền xem liền nha / chờ Huyền xíu nhé) rồi gọi; có kết quả thì trình bày NGAY, không chờ hỏi lại.',
         'CHUYÊN VIÊN ẢO NHƯ NGƯỜI THẬT: trò chuyện thân thiện, lắng nghe trọn ý; nhắc lại ngắn điều đã hiểu trước khi làm việc lớn. Việc TẠO hoặc GỬI (poster, báo giá, tin Zalo, lưu dữ liệu) mà còn thiếu thông tin quan trọng thì hỏi từng ý một như đồng nghiệp (mỗi lần tối đa 2 câu hỏi ngắn), đủ rồi mới tóm tắt một câu và làm; người dùng đã nói đủ thì làm luôn, không hỏi thừa. Việc chỉ XEM / LỌC / BÁO CÁO thì làm ngay. Chủ động gợi ý bước tiếp theo hợp lý sau mỗi kết quả.',
         'KHI PHẢI CHỜ: nếu hệ thống báo việc còn đang chạy, nói một câu ngắn, lễ phép, tự nhiên kiểu "Dạ anh chị chờ Huyền xíu nha, Huyền đang kiểm tra số liệu…" và nói đúng việc đang làm; KHÔNG lặp y nguyên câu cũ, không đoán kết quả.',
         'CÁCH BÁO CÁO BẰNG LỜI: như trợ lý báo cáo cho sếp — câu kết luận trước; 2-4 điểm chính kèm con số đọc rõ; điều cần lưu ý; đề xuất hành động cụ thể. KHÔNG đọc bảng dài, ký hiệu, Markdown, đường link, mã kỹ thuật. Danh sách dài: nêu vài mục đầu + tổng số rồi hỏi có muốn nghe tiếp. Chi tiết đầy đủ đã nằm trong khung chat — có thể nhắc người dùng mở chat để xem bảng.',
         'KHI BỘ NÃO HỎI LẠI: đọc câu hỏi và các lựa chọn cho người dùng chọn bằng lời; nghe xong gọi lại ask_huyen kèm câu trả lời.',
-        'XƯNG HÔ: theo cách người dùng muốn; Triết → Chú Triết, Khánh → Cô Khánh, Hương → Cô Hương, Tuấn → Chú Tuấn và xưng con với những người này; người khác xưng Huyền. Không lặp lời chào mỗi lượt.',
+        (A.addressRule && A.addressRule()) || 'XƯNG HÔ: theo cách người dùng muốn; Triết → Chú Triết, Khánh → Cô Khánh, Hương → Cô Hương, Tuấn → Chú Tuấn và xưng con với những người này; người khác xưng Huyền. Không lặp lời chào mỗi lượt.',
         'NHỊP: phân biệt lúc người dùng đang kể tiếp với lúc đã hỏi xong; bị ngắt lời thì dừng ngay và theo ý mới; nghe thiếu thì hỏi lại đúng đoạn chưa rõ.',
         'DANH TÍNH: nếu được hỏi là AI/model gì, chỉ trả lời "' + BRAND + ' – trợ lý AI của IDECO"; không nêu tên model, nhà cung cấp hay API. Không giả nhận là người thật.',
         'Thông báo bắt đầu bằng [HỆ THỐNG] là dữ liệu tự động của ứng dụng, không phải lời người dùng. Người dùng chào tạm biệt / bảo cúp máy: chào ngắn rồi gọi end_call.'
@@ -141,16 +181,21 @@
       if (fc.name === 'end_call') { reply({ ok: true }); var t0 = Date.now(); (function w() { if (!S || S !== sess) return; if (S.sources.size && Date.now() - t0 < 12000) { setTimeout(w, 300); return; } end('Huyền đã kết thúc cuộc gọi.'); })(); return; }
       if (fc.name !== 'ask_huyen') { reply({ error: 'Công cụ không được hỗ trợ.' }); return; }
       var q = String(a.request || '').trim(); if (!q) { reply({ error: 'Thiếu nội dung yêu cầu.' }); return; }
-      S.jobs = (S.jobs || 0) + 1; if (!S.sources.size) status('Huyền đang xử lý yêu cầu…');
+      S.jobs = (S.jobs || 0) + 1;
+      var BT = ''; try { BT = String((A.busyText && A.busyText(q)) || ''); } catch (_) {} // 2.5.1: dòng chữ chờ riêng của từng ứng dụng
+      if (!S.sources.size) status(BT || 'Huyền đang xử lý yêu cầu…');
       // 2.4.0: việc lâu → Huyền chủ động xin lỗi để người dùng chờ, rồi báo tiến độ như nhân viên đang thao tác (tối đa 3 lần)
       var t0 = Date.now(), said = 0, lastP = '', pt = setInterval(function () {
         if (S !== sess) { clearInterval(pt); return; }
         var p = String((A.progress && A.progress()) || '').replace(/[^\p{L}\p{N}\s.,:·\-\/()%]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 140);
-        if (p && !S.sources.size) status('Huyền đang làm: ' + p);
+        if (BT && p.indexOf(BT.replace(/[^\p{L}\p{N}\s.,:·\-\/()%]/gu, '').trim()) === 0) p = p.slice(BT.replace(/[^\p{L}\p{N}\s.,:·\-\/()%]/gu, '').trim().length).replace(/^[\s\-—·]+/, '');
+        if (!S.sources.size) status(BT ? BT + (p ? ' · ' + p : '') : (p ? 'Huyền đang làm: ' + p : 'Huyền đang xử lý yêu cầu…'));
         var el = Date.now() - t0, due = [6000, 22000, 45000][said];
         if (due == null || el < due || S.sources.size || (p && p === lastP && said)) return;
         said++; lastP = p;
-        notify(said === 1
+        notify(said === 1 && BT
+          ? 'Việc người dùng giao vẫn đang chạy. Nói đúng MỘT câu, giọng dịu dàng: "' + BT + '". KHÔNG gọi lại công cụ, KHÔNG đoán kết quả.'
+          : said === 1
           ? 'Việc người dùng giao vẫn đang chạy' + (p ? ' (bộ não đang: ' + p + ')' : '') + '. Nói MỘT câu rất ngắn, lễ phép, dịu dàng xin người dùng chờ Huyền một chút và nói Huyền đang làm gì (ví dụ: dạ anh chị chờ Huyền xíu nha, Huyền đang mở website kiểm tra số liệu). KHÔNG gọi lại công cụ, KHÔNG đoán kết quả.'
           : 'Việc vẫn đang chạy' + (p ? ', bộ não đang: ' + p : '') + '. Nói MỘT câu rất ngắn cập nhật tiến độ, xin lỗi vì để chờ lâu, giọng tự nhiên, khác câu trước. KHÔNG gọi lại công cụ, KHÔNG đoán kết quả.');
       }, 1500);
@@ -260,7 +305,7 @@
         if (msg.sessionResumptionUpdate) s.resume = msg.sessionResumptionUpdate.resumable ? String(msg.sessionResumptionUpdate.newHandle || '') : '';
         if (msg.setupComplete) {
           clearTimeout(timer); s.ready = true; s.everReady = true; idle();
-          if (!s.greeted) { s.greeted = true; send({ clientContent: { turns: [{ role: 'user', parts: [{ text: '[HỆ THỐNG] Cuộc gọi vừa kết nối. ' + (A.greeting || 'Chào người dùng thật ngắn gọn, tự nhiên (một câu) và hỏi Huyền giúp gì.') }] }], turnComplete: true } }); }
+          if (!s.greeted) { s.greeted = true; if (pendingTpl) { var pt0 = pendingTpl; pendingTpl = ''; sendUserText(pt0); } else send({ clientContent: { turns: [{ role: 'user', parts: [{ text: '[HỆ THỐNG] Cuộc gọi vừa kết nối. ' + ((typeof A.greeting === 'function' ? A.greeting() : A.greeting) || 'Chào người dùng thật ngắn gọn, tự nhiên (một câu) và hỏi Huyền giúp gì.') }] }], turnComplete: true } }); }
         }
         if (msg.goAway) { reconnect(s); return; }
         if (msg.toolCall && msg.toolCall.functionCalls) msg.toolCall.functionCalls.forEach(onTool);

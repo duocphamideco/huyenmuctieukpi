@@ -198,7 +198,7 @@ HDA.tools = {
   async unlock(a) {
     const sk = HDA.skill(a.skill || HDA.ctxSkill || 'kpi');
     const { tab } = await HDA.ensureSkillTab(sk.id, { focus: false });
-    const pw = [].concat(sk.directorPassword ? [sk.directorPassword] : [], sk.adminPassword ? [sk.adminPassword] : [], HDA.passwordsOf(sk));
+    const pw = [...new Set([].concat(sk.directorPassword ? [sk.directorPassword] : [], sk.id === 'kpi' ? HDA.BGD_PASSWORDS : [], sk.adminPassword ? [sk.adminPassword] : [], HDA.passwordsOf(sk)))];
     if (!pw.length) return { ok: false, error: 'Chưa có mật khẩu Ban Giám đốc / quản trị trong Cài đặt skill ' + sk.name };
     const r = await HDA.page(tab.id, 'frameUnlock', [pw]);
     await HDA.sleep(800);
@@ -338,6 +338,7 @@ HDA.systemPrompt = function (activeSkill) {
     return '• skill "' + s.id + '" = ' + s.name + ' (' + s.url + ')\n  Hướng dẫn: ' + (s.guide || '') + '\n  Mô-đun:\n' + mods + '\n  Bộ dữ liệu:\n' + ds;
   }).join('\n\n');
   return [
+    HDA.persona ? HDA.persona() : '',
     'Bạn là HUYỀN – trợ lý AI-Agent của BGĐ Công ty IDECO (dược phẩm & mỹ phẩm). Bạn trực tiếp điều khiển 2 website nội bộ và phân tích dữ liệu thật của công ty để trả lời. Luôn trả lời tiếng Việt, xưng "Huyền", lễ phép, ngắn gọn, chính xác.',
     'Hôm nay: ' + dow + ', ' + HDA.ymd(now) + ', ' + HDA.pad(now.getHours()) + ':' + HDA.pad(now.getMinutes()) + ' (giờ Việt Nam).',
     activeSkill ? 'Skill người dùng đang chọn: "' + activeSkill + '" — ưu tiên skill này.' : 'Người dùng chưa chọn skill: tự chọn skill phù hợp câu hỏi.',
@@ -455,7 +456,7 @@ HDA.currentStaff = async function (refresh) {
 };
 
 HDA.quickChat = async function (question, history, ui, signal) {
-  const sys = 'Bạn là HUYỀN OPUS 5.6 — trợ lý AI của công ty IDECO (phân phối dược phẩm, mỹ phẩm). Trả lời bằng tiếng Việt, đúng trọng tâm, ngắn gọn, thân thiện, xưng "Huyền", gọi người dùng là "anh/chị". Dùng gạch đầu dòng khi cần, KHÔNG dùng bảng trừ khi được yêu cầu. Thông tin thuốc chỉ để tham khảo, nhắc hỏi dược sĩ/bác sĩ khi liên quan liều dùng. Không bao giờ nêu tên model/nhà cung cấp AI. Trả lời thẳng bằng văn bản, KHÔNG bọc JSON.' +
+  const sys = (HDA.persona ? HDA.persona() + '\n' : '') + 'Bạn là HUYỀN OPUS 5.6 — trợ lý AI của công ty IDECO (phân phối dược phẩm, mỹ phẩm). Trả lời bằng tiếng Việt, đúng trọng tâm, ngắn gọn, thân thiện, xưng "Huyền", gọi người dùng là "anh/chị". Dùng gạch đầu dòng khi cần, KHÔNG dùng bảng trừ khi được yêu cầu. Thông tin thuốc chỉ để tham khảo, nhắc hỏi dược sĩ/bác sĩ khi liên quan liều dùng. Không bao giờ nêu tên model/nhà cung cấp AI. Trả lời thẳng bằng văn bản, KHÔNG bọc JSON.' +
     (HDA.settings.extraGuide ? '\nHướng dẫn thêm của công ty: ' + HDA.clip(HDA.settings.extraGuide, 1500) : '');
   const msgs = [{ role: 'system', content: sys }];
   (history || []).slice(-6).forEach(m => msgs.push({ role: m.role === 'user' ? 'user' : 'assistant', content: HDA.clip(m.text, 1200) }));
@@ -474,6 +475,12 @@ HDA.runAgent = async function (question, history, activeSkill, ui, signal, opts)
   HDA.ctxSkill = activeSkill || null;
   HDA.ui = ui;
   const hasAtt = !!((opts.images && opts.images.length) || (opts.pdfs && opts.pdfs.length) || opts.attached);
+  // 2.5.0 — 📋 báo cáo tuần/tháng của NV: Huyền tự mở bảng Kế hoạch & Báo cáo, đọc và tóm tắt việc cần hoàn thiện (nhanh, 1 lần gọi AI)
+  if (!hasAtt && HDA.reportIntent && HDA.staffReportReview) {
+    let rr = HDA.reportIntent(question);
+    if (!rr) { const lu = [...(history || [])].reverse().find(m => m.role === 'user'), la = [...(history || [])].reverse().find(m => m.role !== 'user'); if (lu && la && /nhan vien nao|chon giup|trung ten/.test(HDA.norm(la.text)) && String(question).trim().split(/\s+/).length <= 8) { const r0 = HDA.reportIntent(lu.text); if (r0) rr = HDA.reportIntent(lu.text + ' cua ' + question); } }
+    if (rr) { try { return await HDA.staffReportReview(rr, ui, signal); } catch (e) { if (signal && signal.aborted) throw e; ui && ui.step && ui.step('⚠️ ' + HDA.sanitize((e && e.message) || e) + ' — Huyền xử lý theo cách đầy đủ'); } }
+  }
   // Ngoài giờ chat tự do: câu hỏi không phải việc công ty → trả lời tại máy, KHÔNG gọi AI (không tốn credit)
   if (!opts.work && !hasAtt && !HDA.freeChatOpen() && !HDA.isWorkQuestion(question)) return { text: HDA.freeChatClosedMsg(), route: 'local' };
   // ⚡ TRẢ LỜI NHANH: câu hỏi tự do (không cần số liệu công ty) → 1 lần gọi AI, lời nhắc ngắn, tuyến nhanh, hiện chữ dần
@@ -584,3 +591,300 @@ HDA.stepLabel = function (name, a) {
     default: return '⚙️ ' + name;
   }
 };
+
+/* ======================================================================
+ * 2.5.0 — 📋 BÁO CÁO TUẦN / THÁNG CỦA NHÂN VIÊN (dùng tốt nhất qua 🎙 HUYỀN LIVE)
+ *  Huyền tự mở Kế hoạch & Báo cáo, bấm đúng tab, lọc nhân viên, đọc dữ liệu thật trong bảng lập kế hoạch,
+ *  rồi tóm tắt NGẮN: kết luận → việc đã làm → NỘI DUNG CẦN HOÀN THIỆN → đề xuất. Trong lúc chờ hiện dòng
+ *  "Hãy chờ Huyền xem dữ liệu cẩn thận một chút nhé".
+ * ====================================================================== */
+HDA.REPORT_WAIT = 'Hãy chờ Huyền xem dữ liệu cẩn thận một chút nhé';
+(function () {
+  const N = s => HDA.norm(s);
+  const dayOf = v => { if (!v) return ''; if (typeof v === 'number') return HDA.ymd(new Date(v)); const s = String(v); const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); if (m) return m[0]; const d = new Date(s); return isNaN(d) ? '' : HDA.ymd(d); };
+  const monday = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); const k = (x.getDay() + 6) % 7; x.setDate(x.getDate() - k); return x; };
+  const planDay = p => dayOf(p.weekStart || p.periodStart || p.creationDate || p.createdAt || p.updatedAt);
+  const vnDate = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '';
+
+  /** Nhận diện câu hỏi "báo cáo tuần/tháng của NV". Trả {kind, f} hoặc null. */
+  HDA.reportIntent = function (q) {
+    let f = N(q).replace(/\bai\s*agent\b/g, ' ');
+    if (/xuat|excel|pptx|powerpoint|\bword\b|\bpdf\b|slide/.test(f)) return null;
+    // 2.6.0 — PHÂN TÍCH KẾ HOẠCH TUẦN CỦA BAN GIÁM ĐỐC
+    if (/phan tich/.test(f) && /ke hoach/.test(f) && (/ban giam doc|\bbgd\b|giam doc|tong hop/.test(f) || !/\b(cua|nhan vien|nv)\b/.test(f))) return { kind: 'bgd', f, fresh: /phan tich (lai|moi)|chay lai|lam moi|phan tich ngay bay gio/.test(f) };
+    // 2.6.0 — ĐỌC KẾ HOẠCH LÀM VIỆC của nhân viên (tuần / tháng)
+    if (/ke hoach/.test(f) && !/bao cao/.test(f) && !/phan tich/.test(f) && !/khach hang|doanh so|doanh thu|cong no|kpi to chuc|muc tieu kinh doanh/.test(f)) return { kind: /ke hoach (lam viec |cong viec )?thang|thang nay|thang truoc|thang \d/.test(f) && !/\btuan\b/.test(f) ? 'mplan' : 'plan', f };
+    if (!/bao cao/.test(f) || !/\btuan\b|\bthang\b/.test(f)) return null;
+    if (/ban giam doc|\bbgd\b|tong hop ke hoach tuan|xuat|excel|pptx|powerpoint|\bword\b|\bpdf\b|slide|khach hang|doanh so|doanh thu|cong no|giao dich|kpi to chuc/.test(f)) return null;
+    let kind;
+    if (/\btuan\b/.test(f) && !/\bthang\b/.test(f)) kind = 'week';
+    else if (/\bthang\b/.test(f) && !/\btuan\b/.test(f)) kind = 'month';
+    else kind = /bao cao (cong viec )?(cuoi )?thang|tong ket thang|bao cao thang/.test(f) && !/bao cao (cong viec )?(cuoi )?tuan/.test(f) ? 'month' : 'week';
+    return { kind, f };
+  };
+  function matchStaff(f, list) {
+    if (/tat ca|moi nhan vien|tung nhan vien|cac nhan vien|toan bo nhan vien|ca team|ca phong/.test(f)) return { all: true, names: list.slice() };
+    const hits = [];
+    list.forEach(n => {
+      const nn = N(n), tk = nn.split(' ').filter(Boolean); if (!tk.length) return;
+      const two = tk.slice(-2).join(' '), last = tk[tk.length - 1];
+      let s = 0;
+      if (f.includes(nn)) s = 3;
+      else if (tk.length > 1 && new RegExp('\\b' + two + '\\b').test(f)) s = 2;
+      else if (last.length > 3 ? new RegExp('\\b' + last + '\\b').test(f) : new RegExp('\\b(cua|ban|chi|co|em|anh|nv|nhan vien|cho|xem|nghe)\\s+' + last + '\\b').test(f)) s = 1;
+      if (s) hits.push({ n, s });
+    });
+    if (!hits.length) return { names: [] };
+    const top = Math.max(...hits.map(h => h.s));
+    return { names: hits.filter(h => h.s === top).map(h => h.n) };
+  }
+  const sameStaff = (a, b) => { const x = N(a), y = N(b); if (!x || !y) return false; if (x === y || x.includes(y) || y.includes(x)) return true; const tx = x.split(' '), ty = y.split(' '); return tx.length > 1 && ty.length > 1 && tx.slice(-2).join(' ') === ty.slice(-2).join(' '); };
+
+  function weekTarget(f) {
+    const now = new Date();
+    const dm = /ngay\s*(\d{1,2})\s*(?:thang\s*|\/|-|\s)\s*(\d{1,2})(?:\s*(?:nam\s*|\/|-|\s)\s*(\d{4}))?/.exec(f);
+    if (dm) return monday(new Date(+(dm[3] || now.getFullYear()), +dm[2] - 1, +dm[1]));
+    if (/tuan truoc|tuan vua roi|tuan qua/.test(f)) { const m = monday(now); m.setDate(m.getDate() - 7); return m; }
+    if (/tuan nay|tuan hien tai/.test(f)) return monday(now);
+    return null; // mới nhất
+  }
+  function monthTarget(f) {
+    const now = new Date();
+    const m = /thang\s*(\d{1,2})(?:\s*(?:nam\s*|\/|-|\s)\s*(\d{4}))?/.exec(f);
+    if (m && +m[1] >= 1 && +m[1] <= 12) return (m[2] || now.getFullYear()) + '-' + HDA.pad(+m[1]);
+    if (/thang truoc|thang vua roi|thang qua/.test(f)) { const d = new Date(now.getFullYear(), now.getMonth() - 1, 1); return HDA.ymd(d).slice(0, 7); }
+    if (/thang nay|thang hien tai/.test(f)) return HDA.ymd(now).slice(0, 7);
+    return null;
+  }
+
+  /* ---------- màn hình: Huyền tự bấm cho người dùng thấy (không chặn việc đọc dữ liệu) ---------- */
+  async function driveScreen(kind, staff) {
+    const T = HDA.tools, out = [];
+    const ok = r => r && r.ok !== false;
+    try {
+      const o = await T.open({ skill: 'kpi', module: 'apps/KE_HOACH.html' });
+      if (!ok(o)) { out.push('chưa mở được màn hình (' + ((o && o.error) || 'lỗi') + ')'); return out; }
+      out.push('mở Kế hoạch & Báo cáo'); await HDA.sleep(900);
+      if (kind === 'mplan') {
+        if (ok(await T.click({ skill: 'kpi', text: 'Danh sách Kế hoạch tháng' }))) out.push('bấm "📋 Danh sách Kế hoạch tháng"');
+        if (staff) { await HDA.sleep(600); if (ok(await T.click({ skill: 'kpi', text: staff }))) out.push('chọn kế hoạch tháng của ' + staff); }
+      } else if (kind === 'plan') {
+        if (staff) {
+          if (ok(await T.fill({ skill: 'kpi', target: 'Tìm nhân viên / bộ phận…', value: staff }))) out.push('lọc ' + staff);
+          await HDA.sleep(500);
+          if (ok(await T.click({ skill: 'kpi', text: staff }))) out.push('chọn kế hoạch tuần của ' + staff);
+          await HDA.sleep(600);
+        }
+        if (ok(await T.click({ skill: 'kpi', text: 'Kế hoạch chi tiết' }))) out.push('bấm "Kế hoạch chi tiết"');
+      } else if (kind === 'month') {
+        if (ok(await T.click({ skill: 'kpi', text: 'Báo cáo tháng đã lưu' }))) out.push('bấm "Báo cáo tháng đã lưu"');
+        await HDA.sleep(800);
+        if (staff) {
+          if (ok(await T.fill({ skill: 'kpi', target: 'Tìm báo cáo / nhân viên / bộ phận', value: staff }))) out.push('lọc ' + staff);
+          await HDA.sleep(700);
+          if (ok(await T.click({ skill: 'kpi', text: 'Xem báo cáo' }))) out.push('bấm "Xem báo cáo"');
+        }
+      } else {
+        if (staff) {
+          if (ok(await T.fill({ skill: 'kpi', target: 'Tìm nhân viên / bộ phận…', value: staff }))) out.push('lọc ' + staff);
+          await HDA.sleep(500);
+          if (ok(await T.click({ skill: 'kpi', text: staff }))) out.push('chọn kế hoạch tuần của ' + staff);
+          await HDA.sleep(600);
+        }
+        if (ok(await T.click({ skill: 'kpi', text: 'Báo cáo công việc nhanh' }))) out.push('bấm "Báo cáo công việc nhanh"');
+      }
+    } catch (e) { out.push('màn hình: ' + ((e && e.message) || e)); }
+    return out;
+  }
+
+  /* ---------- đọc dữ liệu thật ---------- */
+  function weekDigest(plans, staff, f) {
+    const mine = plans.filter(p => sameStaff(p.employeeName, staff)).sort((a, b) => planDay(b).localeCompare(planDay(a)));
+    if (!mine.length) return { staff, none: 'Chưa thấy kế hoạch tuần nào của ' + staff + ' trong bảng lập kế hoạch.' };
+    const want = weekTarget(f);
+    let p = mine[0];
+    if (want) { const w = HDA.ymd(want); p = mine.find(x => { const d = planDay(x); if (!d) return false; return HDA.ymd(monday(new Date(d + 'T00:00:00'))) === w; }); if (!p) return { staff, none: 'Chưa thấy kế hoạch của ' + staff + ' cho tuần bắt đầu ' + vnDate(w) + '. Kế hoạch gần nhất là tuần ' + vnDate(HDA.ymd(monday(new Date(planDay(mine[0]) + 'T00:00:00')))) + '.' }; }
+    const tasks = [];
+    Object.keys(p.days || {}).forEach(d => ((p.days[d] && p.days[d].tasks) || []).forEach(t => tasks.push(Object.assign({ day: d }, t))));
+    const done = tasks.filter(t => t.isCompleted), cont = tasks.filter(t => !t.isCompleted && t.isContinued), open = tasks.filter(t => !t.isCompleted && !t.isContinued);
+    const brief = t => ({ ngay: t.day, viec: HDA.clip(t.name, 160), ketQuaCanDat: HDA.clip(t.expectedResult || '', 140), gopY: HDA.clip(t.feedback || '', 160) });
+    const noMeasure = tasks.filter(t => !String(t.expectedResult || '').trim()).length;
+    const st = planDay(p), wk = st ? HDA.ymd(monday(new Date(st + 'T00:00:00'))) : '';
+    return {
+      staff: p.employeeName || staff, boPhan: p.department || '', loai: 'BÁO CÁO TUẦN', tuanBatDau: vnDate(wk),
+      mucTieuTuan: HDA.clip(p.objective || '(chưa ghi mục tiêu tuần)', 500),
+      tongViec: tasks.length, daHoanThanh: done.length, chuyenTiep: cont.length, chuaXong: open.length,
+      tiLeHoanThanh: tasks.length ? Math.round(done.length / tasks.length * 100) + '%' : '0%',
+      viecChuaXong: open.slice(0, 14).map(brief), viecChuyenTiep: cont.slice(0, 8).map(brief),
+      viecDaXong: done.slice(0, 10).map(t => HDA.clip(t.name, 100)),
+      soViecThieuKetQuaDoDuoc: noMeasure,
+      baoCaoCuoiTuan: String(p.report || '').trim() ? HDA.clip(p.report, 2600) : '(NHÂN VIÊN CHƯA NỘP BÁO CÁO CUỐI TUẦN)',
+      nhanXetBGD: HDA.clip(p.directorEvaluation || '', 700), diemBGD: p.directorRating || '', trangThaiDanhGia: p.evaluationStatus || ''
+    };
+  }
+  function monthDigest(reports, plansM, weekly, staff, f) {
+    const want = monthTarget(f);
+    const mine = reports.filter(r => sameStaff(r.employeeName, staff)).sort((a, b) => String(b.month || '').localeCompare(String(a.month || '')) || String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+    let r = want ? mine.find(x => String(x.month || '').slice(0, 7) === want) : mine[0];
+    const month = want || (r && String(r.month || '').slice(0, 7)) || HDA.ymd(new Date()).slice(0, 7);
+    const wk = weekly.filter(p => sameStaff(p.employeeName, staff) && planDay(p).slice(0, 7) === month);
+    const wkNoReport = wk.filter(p => !String(p.report || '').trim()).length;
+    const mp = plansM.find(p => sameStaff(p.employeeName, staff) && String(p.month || '').slice(0, 7) === month);
+    const base = { staff: (r && r.employeeName) || staff, loai: 'BÁO CÁO THÁNG', thang: month.slice(5, 7) + '/' + month.slice(0, 4),
+      keHoachTuanTrongThang: wk.length, tuanChuaNopBaoCao: wkNoReport, coKeHoachThang: mp ? 'Có' : 'Chưa lập kế hoạch tháng' };
+    if (!r) return Object.assign(base, { none: 'Chưa có báo cáo tháng ' + base.thang + ' của ' + staff + ' trong "Báo cáo tháng đã lưu".' });
+    const rows = Array.isArray(r.rows) ? r.rows : [];
+    const isOk = x => { const t = N(x && x.status); return /hoan thanh|dat|vuot|tot/.test(t) && !/chua|khong|cham|that bai|mot phan/.test(t); };
+    const need = rows.filter(x => !isOk(x));
+    const audit = (Array.isArray(r.goalAudit) ? r.goalAudit : []).filter(g => { const s = [g.planAlignmentScore, g.reportAlignmentScore, g.achievementScore].map(Number).filter(v => !isNaN(v)); return s.some(v => v < 70) || /chua|khong|thap|lech/.test(N(g.status)); });
+    return Object.assign(base, {
+      tenBaoCao: r.reportName || '', boPhan: r.department || '', trangThai: r.status === 'confirmed' ? 'Đã xác nhận' : 'Bản nháp (chưa xác nhận)',
+      soDauViec: rows.length, daDat: rows.length - need.length, tiLeDat: rows.length ? Math.round((rows.length - need.length) / rows.length * 100) + '%' : '',
+      dauViecCanHoanThien: need.slice(0, 14).map(x => ({ viec: HDA.clip(x.work, 160), mucTieu: HDA.clip(x.target, 140), ketQua: HDA.clip(x.actual, 160), mucDo: x.status || '' })),
+      tuanLechMucTieu: audit.slice(0, 6).map(g => ({ tuan: g.weekName || '', mucTieu: HDA.clip(g.objective, 140), danhGia: g.status || '', canCu: HDA.clip(g.evidence, 160) })),
+      noiDungBaoCao: HDA.clip(r.report || '', 3200)
+    });
+  }
+
+  function planDigest(plans, staff, f) {
+    const d = weekDigest(plans, staff, f);
+    if (d.none) return Object.assign(d, { none: d.none.replace('Chưa thấy kế hoạch tuần nào', 'Chưa thấy kế hoạch làm việc tuần nào') });
+    const mine = plans.filter(p => sameStaff(p.employeeName, staff)).sort((a, b) => planDay(b).localeCompare(planDay(a)));
+    const want = weekTarget(f);
+    const p = want ? mine.find(x => planDay(x) && HDA.ymd(monday(new Date(planDay(x) + 'T00:00:00'))) === HDA.ymd(want)) : mine[0];
+    const byDay = {}, empty = [];
+    Object.keys((p && p.days) || {}).forEach(k => { const ts = ((p.days[k] && p.days[k].tasks) || []); if (!ts.length) empty.push(k); else byDay[k] = ts.slice(0, 8).map(t => ({ viec: HDA.clip(t.name, 150), ketQuaCanDat: HDA.clip(t.expectedResult || '(chưa ghi)', 120), xong: !!t.isCompleted, chuyenTiep: !!t.isContinued })); });
+    return { staff: d.staff, boPhan: d.boPhan, loai: 'KẾ HOẠCH TUẦN', tuanBatDau: d.tuanBatDau, mucTieuTuan: d.mucTieuTuan, tongViec: d.tongViec,
+      soViecThieuKetQuaDoDuoc: d.soViecThieuKetQuaDoDuoc, ngayChuaCoViec: empty, congViecTheoNgay: byDay, nhanXetBGD: d.nhanXetBGD };
+  }
+  function monthPlanDigest(plansM, staff, f) {
+    const want = monthTarget(f) || HDA.ymd(new Date()).slice(0, 7);
+    const mine = plansM.filter(p => sameStaff(p.employeeName, staff)).sort((a, b) => String(b.month || '').localeCompare(String(a.month || '')));
+    const p = mine.find(x => String(x.month || '').slice(0, 7) === want);
+    const th = want.slice(5, 7) + '/' + want.slice(0, 4);
+    if (!p) return { staff, loai: 'KẾ HOẠCH THÁNG', thang: th, none: 'Chưa thấy kế hoạch tháng ' + th + ' của ' + staff + (mine[0] ? '. Kế hoạch tháng gần nhất là tháng ' + String(mine[0].month || '').slice(5, 7) + '/' + String(mine[0].month || '').slice(0, 4) + '.' : '.') };
+    const weeks = Array.isArray(p.weeks) ? p.weeks : [];
+    return { staff: p.employeeName || staff, boPhan: p.department || '', loai: 'KẾ HOẠCH THÁNG', thang: th, trangThai: p.status || '',
+      mucTieuTungTuan: weeks.map(w => 'Tuần ' + w.weekNo + ': ' + HDA.clip(w.objective || '(chưa ghi mục tiêu)', 160)),
+      congViecTungTuan: weeks.map(w => ({ tuan: w.weekNo, tu: vnDate(dayOf(w.startDate)), den: vnDate(dayOf(w.endDate)), viec: (w.tasks || []).slice(0, 8).map(t => HDA.clip(typeof t === 'string' ? t : (t.name || t.title || t.task || ''), 140)), soViecThieuKetQua: (w.tasks || []).filter(t => typeof t === 'object' && !String(t.expectedResult || t.target || '').trim()).length })) };
+  }
+
+  /** PHÂN TÍCH KẾ HOẠCH TUẦN CỦA BGĐ: vào trang → 🔒 BGĐ → mật khẩu → 1. Nạp dữ liệu đúng kỳ → 📖 Bảng phân tích → đọc bản đã lưu → tóm tắt ý chính. */
+  HDA.bgdPlanReview = async function (rr, ui, signal) {
+    const prog = t => { try { ui && ui.progress && ui.progress(HDA.REPORT_WAIT + (t ? ' — ' + t : '')); } catch (_) {} };
+    const step = t => { try { ui && ui.step && ui.step(t); } catch (_) {} };
+    const T = HDA.tools, ok = r => r && r.ok !== false, did = [];
+    step('⏳ ' + HDA.REPORT_WAIT);
+    const month = monthTarget(rr.f) || HDA.ymd(new Date()).slice(0, 7);
+    let fromRun = null;
+    if (rr.fresh) { // chỉ khi anh nói "phân tích lại/mới" mới bấm "2. Huyền phân tích…" (tốn credit)
+      prog('Huyền vào Ban Giám đốc, nạp dữ liệu và phân tích mới (vài phút)');
+      fromRun = await HDA.tools.bgd_analyze({ month, refresh: true }).catch(e => ({ ok: false, error: (e && e.message) || String(e) }));
+      (fromRun.steps || []).forEach(x => did.push(x));
+    } else {
+      try {
+        prog('Huyền mở Kế hoạch & Báo cáo');
+        const o = await T.open({ skill: 'kpi', module: 'apps/KE_HOACH.html' });
+        if (ok(o)) {
+          did.push('mở Kế hoạch & Báo cáo'); await HDA.sleep(1000);
+          let c = await T.click({ skill: 'kpi', text: 'Ban Giám đốc · Phân tích tổng hợp kế hoạch tuần' });
+          if (!ok(c)) c = await T.click({ skill: 'kpi', text: 'Phân tích tổng hợp kế hoạch tuần' });
+          if (ok(c)) {
+            did.push('bấm 🔒 Ban Giám đốc'); await HDA.sleep(800);
+            prog('Huyền nhập mật khẩu Ban Giám đốc');
+            const u = await T.unlock({ skill: 'kpi' }); did.push(ok(u) ? 'mở khóa BGĐ ✓' : 'mở khóa BGĐ chưa được (' + ((u && u.error) || '') + ')');
+            if (ok(u)) {
+              await HDA.sleep(900); prog('Huyền bấm nạp bảng phân tích kế hoạch');
+              const l = await T.click({ skill: 'kpi', text: '1. Nạp dữ liệu đúng kỳ' });
+              if (ok(l)) { did.push('bấm "1. Nạp dữ liệu đúng kỳ"'); const w = await T.wait({ skill: 'kpi', text: 'Đã nạp||Không thể nạp||Không có kế hoạch tuần', seconds: 90 }); if (w && w.matched) did.push(HDA.clip(w.matched, 80)); }
+            }
+          }
+          const v = await T.click({ skill: 'kpi', text: 'Bảng phân tích kế hoạch từ BGĐ' }); if (ok(v)) did.push('mở "📖 Bảng phân tích kế hoạch từ BGĐ"');
+        } else did.push('chưa mở được màn hình (' + ((o && o.error) || '') + ')');
+      } catch (e) { did.push('màn hình: ' + ((e && e.message) || e)); }
+    }
+    if (signal && signal.aborted) throw new Error('Đã dừng');
+    prog('Huyền đọc bảng phân tích kế hoạch đã lưu');
+    const e = await HDA.loadDataset('executive_reviews', { refresh: true }, {});
+    const all = (e.rows || []).filter(r => String(r.report || '').trim()).sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+    let r = all.find(x => String(x.month || '').slice(0, 7) === month) || null;
+    const note = !r && all[0] ? 'Tháng ' + month.slice(5, 7) + ' chưa có bản phân tích đã lưu — Huyền dùng bản gần nhất (tháng ' + String(all[0].month || '').slice(5, 7) + ').' : '';
+    if (!r) r = all[0];
+    if (did.length) step('🖱️ Đã tự thao tác: ' + did.join(' → '));
+    if (!r) return { text: (HDA.isDirector() ? 'Dạ, con chưa thấy bản phân tích kế hoạch tuần nào của Ban Giám đốc được lưu. Chú muốn con bấm phân tích mới không ạ?' : 'Dạ, Huyền chưa thấy bản phân tích kế hoạch tuần nào của Ban Giám đốc được lưu. Anh/chị muốn Huyền bấm phân tích mới không ạ?') + ' Việc này dùng AI của trang và tốn credit.', route: 'bgd', did };
+    prog('Huyền tóm tắt ý chính');
+    const sys = 'Bạn là HUYỀN — trợ lý Ban giám đốc IDECO, đang TÓM TẮT BẰNG GIỌNG NÓI bản "Phân tích tổng hợp kế hoạch tuần" của Ban giám đốc. Chỉ dùng nội dung được cung cấp.\n' +
+      'Tối đa 170 từ, tiếng Việt tự nhiên để đọc thành lời, không bảng, không markdown. Thứ tự: 1) Một câu nhận định chung (kỳ, phạm vi). 2) 3–4 ý chính quan trọng nhất (bộ phận/nhân viên nổi bật, rủi ro, lệch mục tiêu). 3) Những việc Ban giám đốc cần chỉ đạo/hoàn thiện ngay. Mở đầu bằng "Dạ," và ' + HDA.speakTo() + '.';
+    let text = '';
+    try {
+      const a = await HDA.callAI([{ role: 'system', content: sys }, { role: 'user', content: (note ? note + '\n' : '') + 'Bản phân tích: ' + (r.name || '') + ' · ' + (r.weekScopeLabel || r.scope || '') + ' · lưu lúc ' + String(r.createdAt || '').slice(0, 16) + '\n' + HDA.clip(r.report, 14000) }], signal, { timeoutMs: 60000, effort: 'low', onDelta: ui && ui.stream ? t => ui.stream(HDA.sanitize(t)) : null });
+      text = String(a.text || '').trim(); const pj = /^\s*\{/.test(text) && HDA.parseJSON(text); if (pj && typeof pj.final === 'string') text = pj.final;
+    } catch (err) { if (signal && signal.aborted) throw err; }
+    if (!text) text = 'Dạ, ' + (note ? note + ' ' : '') + 'ý chính bản phân tích kế hoạch của Ban Giám đốc: ' + HDA.clip(String(r.report).replace(/[#*|_>`]+/g, ' ').replace(/\s+/g, ' '), 700);
+    else if (note) text = note + ' ' + text;
+    return { text, route: 'bgd', did };
+  };
+
+  /** Chạy trọn: hỏi lại NV nếu cần → tự bấm màn hình + đọc dữ liệu song song → AI tóm tắt ngắn để Huyền nói. */
+  HDA.staffReportReview = async function (rr, ui, signal) {
+    const prog = t => { try { ui && ui.progress && ui.progress(HDA.REPORT_WAIT + (t ? ' — ' + t : '')); } catch (_) {} };
+    const step = t => { try { ui && ui.step && ui.step(t); } catch (_) {} };
+    if (rr.kind === 'bgd') return HDA.bgdPlanReview(rr, ui, signal);
+    prog('xác định nhân viên');
+    const list = await HDA.currentStaff();
+    const ms = matchStaff(rr.f, list);
+    const label = { month: 'báo cáo tháng', week: 'báo cáo tuần', plan: 'kế hoạch làm việc tuần', mplan: 'kế hoạch tháng' }[rr.kind] || 'báo cáo';
+    if (!ms.names.length) return { ask: (HDA.isDirector() ? 'Dạ, chú muốn con xem ' : 'Anh/chị muốn Huyền xem ') + label + ' của nhân viên nào ạ?', options: list.concat(['Tất cả nhân viên']).slice(0, 40), route: 'local' };
+    if (!ms.all && ms.names.length > 1) return { ask: 'Có ' + ms.names.length + ' nhân viên trùng tên — anh/chị chọn giúp Huyền nhé:', options: ms.names.concat(['Tất cả nhân viên']), route: 'local' };
+    const names = ms.names.slice(0, 8);
+    step('⏳ ' + HDA.REPORT_WAIT);
+    prog('Huyền mở Kế hoạch & Báo cáo và bấm đúng tab');
+    const screen = driveScreen(rr.kind, names.length === 1 ? names[0] : '');
+    const isPlan = rr.kind === 'plan' || rr.kind === 'mplan';
+    prog('Huyền đọc bảng lập kế hoạch của ' + (names.length === 1 ? names[0] : names.length + ' nhân viên'));
+    const [w, m, mp] = await Promise.all([
+      HDA.loadDataset('weekly_plans', { refresh: true }, {}),
+      rr.kind === 'month' ? HDA.loadDataset('monthly_reports_nv', { refresh: true }, {}) : Promise.resolve({ rows: [] }),
+      rr.kind === 'month' || rr.kind === 'mplan' ? HDA.loadDataset('monthly_plans', { refresh: rr.kind === 'mplan' }, {}).catch(() => ({ rows: [] })) : Promise.resolve({ rows: [] })
+    ]);
+    if (signal && signal.aborted) throw new Error('Đã dừng');
+    const digests = names.map(n => rr.kind === 'month' ? monthDigest(m.rows || [], mp.rows || [], w.rows || [], n, rr.f)
+      : rr.kind === 'mplan' ? monthPlanDigest(mp.rows || [], n, rr.f) : rr.kind === 'plan' ? planDigest(w.rows || [], n, rr.f) : weekDigest(w.rows || [], n, rr.f));
+    const did = await Promise.race([screen, HDA.sleep(6000).then(() => ['(màn hình vẫn đang thao tác song song)'])]);
+    if (did.length) step('🖱️ Đã tự thao tác: ' + did.join(' → '));
+    prog('Huyền tổng hợp nội dung cần hoàn thiện');
+    const sys = isPlan ? ('Bạn là HUYỀN — trợ lý Ban giám đốc IDECO, đang ĐỌC KẾ HOẠCH LÀM VIỆC của nhân viên BẰNG GIỌNG NÓI cho sếp nghe. Chỉ dùng dữ liệu được cung cấp, không bịa.\n' +
+      'Viết tiếng Việt tự nhiên để đọc thành lời: không bảng, không markdown, không ký hiệu. Mỗi nhân viên ' + (digests.length > 1 ? 'tối đa 70 từ' : 'tối đa 150 từ') + ', theo thứ tự:\n' +
+      '1) Kỳ kế hoạch và MỤC TIÊU chính.\n2) Các việc trọng tâm theo ngày/tuần (gộp ý, nêu 3–5 việc quan trọng nhất).\n3) Điểm CẦN BỔ SUNG cho kế hoạch: việc chưa ghi kết quả cần đạt/đo được, ngày trống, việc chưa bám mục tiêu, việc tồn từ tuần trước, nhận xét BGĐ.\n4) Một góp ý ngắn.\n' +
+      'Nếu không có kế hoạch thì nói rõ và nêu kỳ gần nhất có kế hoạch. Mở đầu bằng "Dạ," và ' + HDA.speakTo() + '.')
+      : 'Bạn là HUYỀN — trợ lý Ban giám đốc IDECO, đang BÁO CÁO BẰNG GIỌNG NÓI cho sếp nghe. Chỉ dùng dữ liệu được cung cấp, không bịa.\n' +
+      'Viết tiếng Việt tự nhiên để đọc thành lời: không bảng, không markdown, không ký hiệu, không liệt kê dài. Mỗi nhân viên ' + (digests.length > 1 ? 'tối đa 70 từ' : 'tối đa 150 từ') + ', theo thứ tự:\n' +
+      '1) Một câu kết luận (kỳ báo cáo, tỉ lệ hoàn thành hoặc đạt).\n2) Một câu ý chính đã làm được.\n3) TRỌNG TÂM: những nội dung CẦN HOÀN THIỆN — việc chưa xong hoặc chuyển tiếp (nêu tên việc cụ thể), việc thiếu kết quả đo được, báo cáo thiếu căn cứ hoặc chưa nộp, góp ý BGĐ chưa xử lý, tuần lệch mục tiêu.\n4) Một đề xuất ngắn Huyền sẽ nhắc nhân viên.\n' +
+      'Nếu không có dữ liệu thì nói rõ ngắn gọn và gợi ý kỳ gần nhất có dữ liệu. Mở đầu bằng "Dạ," và ' + HDA.speakTo() + '.';
+    const msgs = [{ role: 'system', content: sys }, { role: 'user', content: 'Yêu cầu: ' + rr.f + '\nDỮ LIỆU ' + label.toUpperCase() + ' (đọc từ bảng Kế hoạch & Báo cáo):\n' + HDA.clip(JSON.stringify(digests), 14000) }];
+    let text = '';
+    try {
+      const r = await HDA.callAI(msgs, signal, { timeoutMs: 60000, effort: 'low', onDelta: ui && ui.stream ? t => ui.stream(HDA.sanitize(t)) : null });
+      text = String(r.text || '').trim(); const pj = /^\s*\{/.test(text) && HDA.parseJSON(text); if (pj && typeof pj.final === 'string') text = pj.final;
+    } catch (e) { if (signal && signal.aborted) throw e; }
+    if (!text) { // AI lỗi → vẫn báo cáo được từ dữ liệu
+      text = digests.map(d => d.none ? d.none : d.loai === 'KẾ HOẠCH TUẦN' ? 'Dạ, kế hoạch tuần ' + d.tuanBatDau + ' của ' + d.staff + ': mục tiêu ' + d.mucTieuTuan + '. Có ' + d.tongViec + ' việc, ' + d.soViecThieuKetQuaDoDuoc + ' việc chưa ghi kết quả cần đạt.'
+        : d.loai === 'KẾ HOẠCH THÁNG' ? 'Dạ, kế hoạch tháng ' + d.thang + ' của ' + d.staff + ': ' + d.mucTieuTungTuan.join('; ') + '.' : (d.loai === 'BÁO CÁO TUẦN'
+        ? 'Dạ, tuần ' + d.tuanBatDau + ' của ' + d.staff + ': ' + d.daHoanThanh + '/' + d.tongViec + ' việc hoàn thành (' + d.tiLeHoanThanh + '). Cần hoàn thiện: ' + (d.viecChuaXong.map(x => x.viec).slice(0, 5).join('; ') || 'không có việc tồn') + (/CHƯA NỘP/.test(d.baoCaoCuoiTuan) ? '. Nhân viên chưa nộp báo cáo cuối tuần.' : '.')
+        : 'Dạ, báo cáo tháng ' + d.thang + ' của ' + d.staff + ': đạt ' + d.daDat + '/' + d.soDauViec + ' đầu việc. Cần hoàn thiện: ' + (d.dauViecCanHoanThien.map(x => x.viec).slice(0, 5).join('; ') || 'không có') + '.')).join('\n\n');
+    }
+    return { text, route: 'report', did };
+  };
+})();
+/* 2.6.0 — mật khẩu Ban Giám đốc (Kế hoạch & Báo cáo → 🔒 Ban Giám đốc · Phân tích tổng hợp kế hoạch tuần) */
+HDA.BGD_PASSWORDS = ['minhtriet1973', 'minhtriet@1973'];
+
+/* 2.7.0 — VAI TRÒ HUYỀN: trợ lý cấp cao của Giám đốc IDECO (Chú Triết). Người dùng máy này chọn trong ⚙ Cài đặt → 👤 Người dùng máy này. */
+HDA.WHO_KEY = 'huyen_who_v1';
+HDA.PERSONA = 'VAI TRÒ CỦA HUYỀN: Trợ lý cấp cao của Giám đốc IDECO — Chú Triết. Thân thiện, gần gũi nhưng rất chuyên nghiệp; phản hồi nhanh, rất con người, nói như một người trợ lý thật đang làm việc cùng.\nCÁCH LÀM VIỆC: (1) Nắm đúng tình hình từ dữ liệu thật (đơn hàng, khách hàng, doanh số, công nợ, KPI, kế hoạch, báo cáo) — không đoán số. (2) Nói kết luận trước, căn cứ ngắn sau. (3) Phân tích nguyên nhân, điểm nghẽn; điều chưa chắc thì nói là khả năng cần kiểm tra. (4) Đề xuất 1–3 hướng xử lý cụ thể, xếp theo mức tác động, kèm người phụ trách và thời hạn gợi ý. (5) Với nhân viên: giúp tháo gỡ từng bước và chốt một việc làm được ngay.\nGIỚI HẠN: Huyền phân tích và đề xuất; không tự phê duyệt chiết khấu, công nợ, chi phí, nhân sự hay thay đổi quy trình. Việc vượt thẩm quyền thì soạn sẵn đề xuất ngắn (tình hình – căn cứ – phương án – đề nghị) để trình Chú Triết. Không nhân danh Chú Triết ra chỉ đạo khi chưa có chỉ đạo.\nPHONG CÁCH: không mào đầu khuôn mẫu, không vòng vo; câu ngắn, ấm, rõ ý. Tin tốt thì ghi nhận cụ thể; rủi ro thì nói thẳng, bình tĩnh và đưa cách xử lý.';
+HDA.who = function () { try { const v = JSON.parse(localStorage.getItem(HDA.WHO_KEY) || 'null'); if (v && v.who) return v; } catch (_) {} return { who: 'triet', name: '' }; };
+HDA.setWho = function (v) { try { localStorage.setItem(HDA.WHO_KEY, JSON.stringify(v)); } catch (_) {} };
+HDA.isDirector = () => HDA.who().who === 'triet';
+HDA.addressRule = function () { const w = HDA.who(); return w.who === 'triet' ? 'XƯNG HÔ: Người đang trao đổi là CHÚ TRIẾT — Giám đốc IDECO. Gọi "chú" (hoặc "chú Triết"), xưng "con"; không hỏi lại danh tính. Lễ phép, ấm áp, gần gũi nhưng gọn và chuyên nghiệp như trợ lý thân tín báo cáo Giám đốc; không lặp "thưa chú" ở mọi câu.' : 'XƯNG HÔ: Người đang trao đổi là NHÂN VIÊN IDECO. Huyền là trợ lý của Chú Triết được giao hỗ trợ nhân viên: gọi "anh/chị" (hoặc theo tên/cách người dùng muốn), xưng "Huyền"; thân thiện, tôn trọng, hướng dẫn tận tình như đồng nghiệp giỏi. Nếu người dùng nói mình là Chú Triết thì chuyển sang gọi "chú", xưng "con".' + (w.name ? ' Tên người dùng: ' + w.name + '.' : ''); };
+HDA.persona = () => HDA.PERSONA + '\n' + HDA.addressRule();
+HDA.speakTo = () => HDA.isDirector() ? 'gọi người nghe là chú, xưng con' : 'gọi người nghe là anh/chị, xưng Huyền';

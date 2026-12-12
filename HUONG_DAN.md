@@ -1,4 +1,15 @@
-# HUYỀN QUẢN LÝ KPI - KHÁCH HÀNG · bản điện thoại (v1.0.26)
+# HUYỀN QUẢN LÝ KPI - KHÁCH HÀNG · bản điện thoại (v1.0.29)
+
+## Mới ở 1.0.29 — Huyền là trợ lý cấp cao của Giám đốc (Chú Triết)
+- Thân thiện, gần gũi, rất chuyên nghiệp; luôn phân tích và đề xuất 1–3 hướng xử lý cụ thể, giúp nhân viên tháo gỡ việc.
+- ⚙️ Cài đặt → **👤 Người dùng máy này**: *Chú Triết — Giám đốc* (mặc định: Huyền gọi "chú", xưng "con") hoặc *Nhân viên + tên* (gọi "anh/chị", xưng "Huyền").
+
+## Mới ở 1.0.28 — thêm câu hỏi mẫu theo kỳ (tuần trước, ngày 8/12, tháng trước) · 1.0.27 — 🎙 LIVE HUYỀN: báo cáo, kế hoạch, phân tích BGĐ
+- **📋 Mẫu lệnh** (kế nút 📎 trong màn hình gọi): chọn tên nhân viên → bấm câu mẫu là Huyền làm ngay, hoặc đọc theo cho đúng.
+- **Báo cáo tuần/tháng của NV:** "Báo cáo tuần này của Hương", "Báo cáo tháng này của Ái", "Báo cáo tuần của tất cả nhân viên" → tóm tắt ngắn, tập trung nội dung CẦN HOÀN THIỆN.
+- **Kế hoạch làm việc của NV:** "Kế hoạch làm việc tuần này của Hương", "Kế hoạch tháng này của Ái" → mục tiêu, việc trọng tâm, điểm cần bổ sung.
+- **Phân tích kế hoạch tuần BGĐ:** "Phân tích kế hoạch tuần" → Huyền vào 🔒 Ban Giám đốc (mật khẩu minhtriet@1973), bấm "1. Nạp dữ liệu đúng kỳ", mở bảng phân tích đã lưu, tóm tắt ý chính (không tốn credit). Nói "phân tích lại" mới chạy phân tích mới.
+- Trong lúc chờ: "Hãy chờ Huyền xem dữ liệu cẩn thận một chút nhé".
 
 ## Mới ở 1.0.26 — Tab 🖼 Poster
 - **Tự động hoàn toàn:** chọn ảnh xong là tự tạo prompt và tạo ảnh, ở mọi chế độ (👀 Duyệt / ⚡ Tự động / 🎨 Chỉ tạo). Huyền không hỏi và không dừng. Chỉ dừng cho anh chọn ảnh khi lệnh có "cho anh chọn ảnh".
