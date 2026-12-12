@@ -596,9 +596,9 @@ HDA.stepLabel = function (name, a) {
  * 2.5.0 — 📋 BÁO CÁO TUẦN / THÁNG CỦA NHÂN VIÊN (dùng tốt nhất qua 🎙 HUYỀN LIVE)
  *  Huyền tự mở Kế hoạch & Báo cáo, bấm đúng tab, lọc nhân viên, đọc dữ liệu thật trong bảng lập kế hoạch,
  *  rồi tóm tắt NGẮN: kết luận → việc đã làm → NỘI DUNG CẦN HOÀN THIỆN → đề xuất. Trong lúc chờ hiện dòng
- *  "Hãy chờ Huyền xem dữ liệu cẩn thận một chút nhé".
+ *  dòng tiến độ theo đúng việc đang làm (2.7.1: bỏ câu chờ cố định).
  * ====================================================================== */
-HDA.REPORT_WAIT = 'Hãy chờ Huyền xem dữ liệu cẩn thận một chút nhé';
+HDA.REPORT_WAIT = ''; // 2.7.1: bỏ câu chờ cố định — LIVE tự nói câu đệm tự nhiên theo ngữ cảnh
 (function () {
   const N = s => HDA.norm(s);
   const dayOf = v => { if (!v) return ''; if (typeof v === 'number') return HDA.ymd(new Date(v)); const s = String(v); const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s); if (m) return m[0]; const d = new Date(s); return isNaN(d) ? '' : HDA.ymd(d); };
@@ -771,10 +771,9 @@ HDA.REPORT_WAIT = 'Hãy chờ Huyền xem dữ liệu cẩn thận một chút n
 
   /** PHÂN TÍCH KẾ HOẠCH TUẦN CỦA BGĐ: vào trang → 🔒 BGĐ → mật khẩu → 1. Nạp dữ liệu đúng kỳ → 📖 Bảng phân tích → đọc bản đã lưu → tóm tắt ý chính. */
   HDA.bgdPlanReview = async function (rr, ui, signal) {
-    const prog = t => { try { ui && ui.progress && ui.progress(HDA.REPORT_WAIT + (t ? ' — ' + t : '')); } catch (_) {} };
+    const prog = t => { try { ui && ui.progress && ui.progress(t || 'Huyền đang xem dữ liệu…'); } catch (_) {} };
     const step = t => { try { ui && ui.step && ui.step(t); } catch (_) {} };
     const T = HDA.tools, ok = r => r && r.ok !== false, did = [];
-    step('⏳ ' + HDA.REPORT_WAIT);
     const month = monthTarget(rr.f) || HDA.ymd(new Date()).slice(0, 7);
     let fromRun = null;
     if (rr.fresh) { // chỉ khi anh nói "phân tích lại/mới" mới bấm "2. Huyền phân tích…" (tốn credit)
@@ -827,7 +826,7 @@ HDA.REPORT_WAIT = 'Hãy chờ Huyền xem dữ liệu cẩn thận một chút n
 
   /** Chạy trọn: hỏi lại NV nếu cần → tự bấm màn hình + đọc dữ liệu song song → AI tóm tắt ngắn để Huyền nói. */
   HDA.staffReportReview = async function (rr, ui, signal) {
-    const prog = t => { try { ui && ui.progress && ui.progress(HDA.REPORT_WAIT + (t ? ' — ' + t : '')); } catch (_) {} };
+    const prog = t => { try { ui && ui.progress && ui.progress(t || 'Huyền đang xem dữ liệu…'); } catch (_) {} };
     const step = t => { try { ui && ui.step && ui.step(t); } catch (_) {} };
     if (rr.kind === 'bgd') return HDA.bgdPlanReview(rr, ui, signal);
     prog('xác định nhân viên');
@@ -837,7 +836,6 @@ HDA.REPORT_WAIT = 'Hãy chờ Huyền xem dữ liệu cẩn thận một chút n
     if (!ms.names.length) return { ask: (HDA.isDirector() ? 'Dạ, chú muốn con xem ' : 'Anh/chị muốn Huyền xem ') + label + ' của nhân viên nào ạ?', options: list.concat(['Tất cả nhân viên']).slice(0, 40), route: 'local' };
     if (!ms.all && ms.names.length > 1) return { ask: 'Có ' + ms.names.length + ' nhân viên trùng tên — anh/chị chọn giúp Huyền nhé:', options: ms.names.concat(['Tất cả nhân viên']), route: 'local' };
     const names = ms.names.slice(0, 8);
-    step('⏳ ' + HDA.REPORT_WAIT);
     prog('Huyền mở Kế hoạch & Báo cáo và bấm đúng tab');
     const screen = driveScreen(rr.kind, names.length === 1 ? names[0] : '');
     const isPlan = rr.kind === 'plan' || rr.kind === 'mplan';
@@ -886,5 +884,6 @@ HDA.who = function () { try { const v = JSON.parse(localStorage.getItem(HDA.WHO_
 HDA.setWho = function (v) { try { localStorage.setItem(HDA.WHO_KEY, JSON.stringify(v)); } catch (_) {} };
 HDA.isDirector = () => HDA.who().who === 'triet';
 HDA.addressRule = function () { const w = HDA.who(); return w.who === 'triet' ? 'XƯNG HÔ: Người đang trao đổi là CHÚ TRIẾT — Giám đốc IDECO. Gọi "chú" (hoặc "chú Triết"), xưng "con"; không hỏi lại danh tính. Lễ phép, ấm áp, gần gũi nhưng gọn và chuyên nghiệp như trợ lý thân tín báo cáo Giám đốc; không lặp "thưa chú" ở mọi câu.' : 'XƯNG HÔ: Người đang trao đổi là NHÂN VIÊN IDECO. Huyền là trợ lý của Chú Triết được giao hỗ trợ nhân viên: gọi "anh/chị" (hoặc theo tên/cách người dùng muốn), xưng "Huyền"; thân thiện, tôn trọng, hướng dẫn tận tình như đồng nghiệp giỏi. Nếu người dùng nói mình là Chú Triết thì chuyển sang gọi "chú", xưng "con".' + (w.name ? ' Tên người dùng: ' + w.name + '.' : ''); };
-HDA.persona = () => HDA.PERSONA + '\n' + HDA.addressRule();
+HDA.GUIDE = '';
+HDA.persona = () => HDA.PERSONA + '\n' + HDA.addressRule() + (HDA.GUIDE ? '\nĐỊNH HƯỚNG GÓP Ý DO GIÁM ĐỐC CÀI (căn cứ ưu tiên khi nhận định, đề xuất):\n' + HDA.GUIDE : '');
 HDA.speakTo = () => HDA.isDirector() ? 'gọi người nghe là chú, xưng con' : 'gọi người nghe là anh/chị, xưng Huyền';

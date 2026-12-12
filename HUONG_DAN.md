@@ -1,4 +1,4 @@
-# HUYỀN QUẢN LÝ KPI - KHÁCH HÀNG · bản điện thoại (v1.0.29)
+# HUYỀN QUẢN LÝ KPI - KHÁCH HÀNG · bản điện thoại (v1.0.30)
 
 ## Mới ở 1.0.29 — Huyền là trợ lý cấp cao của Giám đốc (Chú Triết)
 - Thân thiện, gần gũi, rất chuyên nghiệp; luôn phân tích và đề xuất 1–3 hướng xử lý cụ thể, giúp nhân viên tháo gỡ việc.
@@ -9,7 +9,7 @@
 - **Báo cáo tuần/tháng của NV:** "Báo cáo tuần này của Hương", "Báo cáo tháng này của Ái", "Báo cáo tuần của tất cả nhân viên" → tóm tắt ngắn, tập trung nội dung CẦN HOÀN THIỆN.
 - **Kế hoạch làm việc của NV:** "Kế hoạch làm việc tuần này của Hương", "Kế hoạch tháng này của Ái" → mục tiêu, việc trọng tâm, điểm cần bổ sung.
 - **Phân tích kế hoạch tuần BGĐ:** "Phân tích kế hoạch tuần" → Huyền vào 🔒 Ban Giám đốc (mật khẩu minhtriet@1973), bấm "1. Nạp dữ liệu đúng kỳ", mở bảng phân tích đã lưu, tóm tắt ý chính (không tốn credit). Nói "phân tích lại" mới chạy phân tích mới.
-- Trong lúc chờ: "Hãy chờ Huyền xem dữ liệu cẩn thận một chút nhé".
+- Trong lúc chờ: Huyền nói câu đệm tự nhiên theo đúng việc đang làm (1.0.30).
 
 ## Mới ở 1.0.26 — Tab 🖼 Poster
 - **Tự động hoàn toàn:** chọn ảnh xong là tự tạo prompt và tạo ảnh, ở mọi chế độ (👀 Duyệt / ⚡ Tự động / 🎨 Chỉ tạo). Huyền không hỏi và không dừng. Chỉ dừng cho anh chọn ảnh khi lệnh có "cho anh chọn ảnh".
@@ -200,3 +200,33 @@ Biểu tượng logo IDECO xuất hiện trên màn hình chính, mở ra toàn 
 
 ## 3t. Bản 1.0.24 — Tên hiển thị HUYỀN OPUS 5.6
 - Giao diện, chat, báo cáo chỉ ghi HUYỀN OPUS 5.6 (không ghi tên model).
+
+## 1.0.31 — ⏸ Tạm dừng LIVE & Huyền dự họp, góp ý
+- Màn HUYỀN LIVE có thêm **⏸ Tạm dừng**: tắt mic/loa nhưng Huyền nhớ mạch câu chuyện. Việc đang dở vẫn chạy. Bấm **▶ Tiếp tục** để Huyền nối tiếp, không chào lại; nếu có kết quả trong lúc dừng thì Huyền báo cáo luôn. **■ Kết thúc** mới xóa mạch.
+- Huyền đóng vai trợ lý Giám đốc (chú Triết) khi họp và bàn thảo: lắng nghe, ghi kết luận và việc giao, góp ý có căn cứ, nêu rủi ro và phương án.
+- 📋 Mẫu lệnh → nhóm **Họp & bàn thảo**.
+- Cài đặt → **🧭 Định hướng góp ý**: Giám đốc ghi nguyên tắc/ưu tiên. Dùng chung với file tổng, IDECO SUITE và HUYỀN MOBILE.
+
+## 1.0.32 — 👥 Chế độ họp
+```
+👥 CHẾ ĐỘ HỌP CỦA HUYỀN LIVE
+
+BẬT: bấm nút "👥 Chế độ họp" trên màn hình HUYỀN LIVE (trước hoặc trong lúc gọi);
+     hoặc nói "Huyền tham gia cuộc họp này nhé"; hoặc chọn mẫu lệnh nhóm "Họp & bàn thảo".
+TẮT: bấm lại nút, hoặc nói "Huyền, họp xong rồi" → trở về trò chuyện 2 người như cũ.
+
+KHI ĐANG HỌP (màn hình chuyển màu tím):
+- Huyền im lặng lắng nghe cả phòng; mọi người nói với nhau, im lặng lâu bao nhiêu cũng được.
+- Huyền CHỈ trả lời khi:
+  • có người gọi tên "Huyền ..." (Huyền ơi cho ý kiến, Huyền xem báo cáo của Hương...);
+  • người vừa hỏi đang đáp lại câu Huyền vừa hỏi (trong khoảng 12 giây);
+  • Huyền thấy điểm thật sự quan trọng → luôn mở đầu "Huyền xin phép góp ý..." (2-3 câu).
+- Lớp chặn tiếng: chưa ai gọi tên mà Huyền định nói thì app tự tắt tiếng lượt đó.
+  Huyền cũng không tự tra cứu hay làm việc khi chưa ai nhờ.
+- Ngắt câu dài hơn một chút để người nói ngập ngừng không bị Huyền chen vào.
+- Ghi biên bản thô (giờ + lời nói). Hỏi "Huyền tóm tắt cuộc họp" → kết luận, việc giao (ai – hạn), vấn đề còn mở.
+- Cuộc họp dài vẫn giữ kết nối; có thể ⏸ Tạm dừng giữa giờ rồi ▶ Tiếp tục.
+
+LƯU Ý: nếu trong phòng có người tên Huyền thật, gọi họ cũng có thể khiến trợ lý Huyền lên tiếng —
+       khi đó nói "Huyền trợ lý" hoặc bấm 🎙 Tắt micro lúc cần.
+```

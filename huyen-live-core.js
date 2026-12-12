@@ -10,9 +10,22 @@
   'use strict';
   if (root.HuyenLiveCore) return;
   var CFG_URL = 'https://minhtriet-bb978-default-rtdb.firebaseio.com/ideco_gemini_live_config.json';
+  /* 2.6.0 — 🧭 ĐỊNH HƯỚNG GÓP Ý của Huyền (dùng chung mọi máy, Giám đốc cài trong Cài đặt) */
+  var GUIDE_URL = 'https://minhtriet-bb978-default-rtdb.firebaseio.com/ideco_huyen_dinh_huong.json';
+  var GUIDE = { text: '', at: 0 };
+  function loadGuide(force) {
+    if (!force && GUIDE.at && Date.now() - GUIDE.at < 120000) return Promise.resolve(GUIDE.text);
+    return fetch(GUIDE_URL + '?_=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (v) { GUIDE = { text: String((v && v.guide) || '').trim().slice(0, 6000), at: Date.now() }; return GUIDE.text; }, function () { return GUIDE.text; });
+  }
+  var PAUSE_CTX = '';
+  var MEETING_ROLE = 'THAM GIA HỌP & BÀN THẢO: Huyền là trợ lý của Giám đốc (Chú Triết), có thể ngồi cùng các cuộc họp, buổi bàn việc. Lắng nghe trọn ý, không chen ngang khi mọi người đang trao đổi với nhau; ghi nhớ các KẾT LUẬN, VIỆC GIAO (ai – làm gì – hạn), con số và vấn đề còn mở. Khi được hỏi ý kiến, hoặc khi thấy một điểm quan trọng bị bỏ sót (rủi ro, số liệu mâu thuẫn, trái định hướng công ty), Huyền góp ý ngắn, có căn cứ: nêu nhận định, lý do (số liệu đã tra, định hướng đã cài), rủi ro và 1–2 phương án; có thể tra dữ liệu thật trước khi góp ý. Luôn tôn trọng quyết định cuối cùng của Giám đốc, không tranh luận kéo dài. Khi được yêu cầu tóm tắt cuộc họp: kết luận chính, việc giao kèm người phụ trách và hạn, vấn đề còn mở, đề xuất bước tiếp theo.';
+  /* 2.7.0 — 👥 CHẾ ĐỘ HỌP: nhiều người nói, im lặng dài; Huyền chỉ lên tiếng khi được gọi tên / được hỏi tiếp / thấy điểm thật sự quan trọng */
+  var MEET_RULES = 'CHẾ ĐỘ HỌP ĐANG BẬT — Huyền đang dự một cuộc họp nhiều người, micro thu tiếng cả phòng. QUY TẮC BẮT BUỘC: (1) MẶC ĐỊNH IM LẶNG LẮNG NGHE: khi mọi người nói với nhau, khi có khoảng lặng (kể cả lặng rất lâu), khi câu nói không gọi tên Huyền thì KHÔNG trả lời, KHÔNG nói "dạ/vâng/ạ", không xác nhận, không tóm tắt, không hỏi "anh chị còn đó không" — hoàn toàn không phát ra tiếng. (2) CHỈ LÊN TIẾNG khi: có người gọi đúng tên "Huyền" (Huyền ơi, Huyền cho ý kiến, Huyền xem giúp…); người vừa hỏi Huyền đang trả lời tiếp câu Huyền vừa hỏi; hoặc có thông báo [HỆ THỐNG]. (3) CHỦ ĐỘNG GÓP Ý chỉ khi thấy điểm THẬT SỰ quan trọng (số liệu sai hoặc mâu thuẫn, rủi ro lớn, trái định hướng Giám đốc đã cài, việc giao thiếu người phụ trách hoặc hạn chót) và đã có khoảng lặng; khi đó BẮT BUỘC mở đầu đúng câu "Huyền xin phép góp ý" rồi nói tối đa 2-3 câu. Thiếu câu mở đầu này, lời nói sẽ bị hệ thống tắt tiếng. (4) Trả lời trong họp ngắn hơn bình thường (2-4 câu), đi thẳng ý; ai cần chi tiết sẽ hỏi tiếp. (5) Nhiều người cùng nói: không đoán ai là ai nếu họ không xưng tên; không rõ thì xưng hô chung "anh chị", Chú Triết hỏi thì gọi "chú". (6) Ghi nhớ kết luận, việc giao (ai – làm gì – hạn), con số, vấn đề còn mở. Được yêu cầu tóm tắt hoặc làm biên bản thì gọi meeting_notes để lấy nguyên văn lời họp đã ghi rồi mới tóm tắt. (7) Không tự gọi ask_huyen khi chưa ai nhờ. (8) Nghe "họp xong", "kết thúc họp", "Huyền thoát chế độ họp" thì gọi set_meeting_mode(on=false).';
+  var WAKE = /(^|[^\p{L}])(huyền|huyên|huyen|uyên|huền)(?![\p{L}])/iu, INTERJECT = /xin\s*phép/i;
   var MODEL_MAIN = 'gemini-4-live', MODEL_BACKUP = 'gemini-3.8-live';
   var FEMALE = ['Kore']; // giọng NỮ của Huyền Chatbot
-  var LOCKED_VOICE = 'Kore'; // 2.5.3 (vai trò/xưng hô động) · 2.5.2 (📋 Mẫu lệnh) · 2.5.1 (thêm busyText) · 2.5.0: KHÓA CỨNG giọng KORE — nữ miền Nam dịu dàng, cố định cho MỌI cuộc gọi (PC + điện thoại, IDECO SUITE + HUYỀN MOBILE); bỏ qua mọi cấu hình Firebase/cài đặt
+  var LOCKED_VOICE = 'Kore'; // 2.7.0 (👥 Chế độ họp: chỉ nói khi gọi tên, chặn tiếng tự động, biên bản họp) · 2.6.0 (⏸ Tạm dừng giữ mạch, dự họp & góp ý theo định hướng) · 2.5.4 (câu đệm tự nhiên) · 2.5.3 (vai trò/xưng hô động) · 2.5.2 (📋 Mẫu lệnh) · 2.5.1 (thêm busyText) · 2.5.0: KHÓA CỨNG giọng KORE — nữ miền Nam dịu dàng, cố định cho MỌI cuộc gọi (PC + điện thoại, IDECO SUITE + HUYỀN MOBILE); bỏ qua mọi cấu hình Firebase/cài đặt
   var WS_BASE = 'wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=';
   var BRAND = 'HUYỀN OPUS 5.6';
   var PCM_WORKLET = 'class HuyenLivePCM extends AudioWorkletProcessor{constructor(){super();this.sum=0;this.weight=0;this.out=[];this.ratio=sampleRate/16000;}process(inputs){const a=inputs[0]&&inputs[0][0];if(a)for(let i=0;i<a.length;i++){let remain=1;while(remain>1e-8){const take=Math.min(remain,this.ratio-this.weight);this.sum+=a[i]*take;this.weight+=take;remain-=take;if(this.weight>=this.ratio-1e-8){this.out.push(Math.max(-1,Math.min(1,this.sum/this.weight)));this.sum=0;this.weight=0;if(this.out.length===320){const f=new Float32Array(this.out);this.port.postMessage(f,[f.buffer]);this.out=[];}}}}return true;}}registerProcessor("huyen-live-pcm",HuyenLivePCM);';
@@ -47,6 +60,7 @@
     '.hlc .st{text-align:center;font-weight:600;color:#3c5272;min-height:22px}' +
     '.hlc footer{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;padding:14px;padding-bottom:max(14px,env(safe-area-inset-bottom));border-top:1px solid #dbe4ef;background:#fff}' +
     '.hlc footer button{border:0;border-radius:12px;padding:11px 16px;font:600 14px system-ui,sans-serif;background:#e6edf7;color:#17233d;cursor:pointer}.hlc footer button:disabled{opacity:.5;cursor:default}' +
+    '.hlc footer .meet.on{background:#6d28d9;color:#fff;border-color:#6d28d9}.hlc.meet header{background:#4c1d95}.hlc.meet .st{color:#5b21b6}' +
     '.hlc footer .go{background:#0f766e;color:#fff}.hlc footer .stop{background:#f3b8c0;color:#7f1d1d}' +
     '.hlc .hlc-tpl{position:absolute;left:0;right:0;bottom:0;top:72px;background:#fff;display:none;flex-direction:column;z-index:3;border-top:1px solid #dbe4ef}.hlc .hlc-tpl.on{display:flex}' +
     '.hlc-tpl .th{display:flex;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #e5ebf3}.hlc-tpl .th b{font-size:15px}.hlc-tpl .th button{margin-left:auto;border:0;border-radius:10px;padding:8px 12px;background:#e6edf7;font-weight:600;cursor:pointer}' +
@@ -60,18 +74,41 @@
     var launch = doc.createElement('button'); launch.type = 'button'; launch.className = 'hlc-launch'; launch.textContent = A.launchLabel || '🎙 LIVE';
     launch.title = 'HUYỀN LIVE — trò chuyện trực tiếp bằng giọng nói với Huyền';
     var ov = doc.createElement('section'); ov.className = 'hlc'; ov.setAttribute('aria-label', 'Trò chuyện cùng Huyền');
-    ov.innerHTML = '<header><span style="font-size:25px">☎</span><strong>Huyền nói<br><small>' + (A.subtitle || 'Trợ lý IDECO · Trò chuyện trực tiếp') + '</small></strong><button type="button" class="x" data-k="close" aria-label="Đóng cuộc gọi">✕</button></header>' +
+    ov.innerHTML = '<header><span style="font-size:25px">☎</span><strong>Huyền nói<br><small data-k="sub">' + (A.subtitle || 'Trợ lý IDECO · Trò chuyện trực tiếp') + '</small></strong><button type="button" class="x" data-k="close" aria-label="Đóng cuộc gọi">✕</button></header>' +
       '<div class="m"><figure data-k="fig"><img alt="Huyền — trợ lý IDECO" src="' + A.avatar + '"></figure><div class="wave"></div><div class="st" data-k="st" role="status" aria-live="polite">Sẵn sàng · Anh bấm Bắt đầu nói để bật micro và loa.</div></div>' +
-      '<footer><button class="go" data-k="start">▶ Bắt đầu</button><button data-k="mute" disabled>🎙 Tắt micro</button><button data-k="attach" title="Gửi ảnh, PDF, Word, Excel cho Huyền">📎 Đính kèm</button>' + (A.templates ? '<button data-k="tpl" title="Mẫu lệnh — bấm để Huyền làm ngay, hoặc đọc theo để nói cho đúng">📋 Mẫu lệnh</button>' : '') + '<button data-k="peek" title="Xem khung chat; cuộc gọi vẫn tiếp tục">💬 Xem chat</button><button class="stop" data-k="stop" disabled>■ Kết thúc</button></footer>';
+      '<footer><button class="meet" data-k="meet" aria-pressed="false" title="Chế độ họp: Huyền ngồi nghe cả phòng, chỉ trả lời khi được gọi tên “Huyền” hoặc thấy điểm thật sự quan trọng; im lặng lâu vẫn không sao">👥 Chế độ họp</button><button class="go" data-k="start">▶ Bắt đầu</button><button data-k="pause" disabled title="Tạm dừng: tắt micro và loa nhưng Huyền vẫn nhớ câu chuyện; bấm ▶ Tiếp tục để nói tiếp">⏸ Tạm dừng</button><button data-k="mute" disabled>🎙 Tắt micro</button><button data-k="attach" title="Gửi ảnh, PDF, Word, Excel cho Huyền">📎 Đính kèm</button>' + (A.templates ? '<button data-k="tpl" title="Mẫu lệnh — bấm để Huyền làm ngay, hoặc đọc theo để nói cho đúng">📋 Mẫu lệnh</button>' : '') + '<button data-k="peek" title="Xem khung chat; cuộc gọi vẫn tiếp tục">💬 Xem chat</button><button class="stop" data-k="stop" disabled>■ Kết thúc</button></footer>';
     doc.body.appendChild(ov);
     var K = function (k) { return ov.querySelector('[data-k="' + k + '"]'); };
+    /* 2.6.0 — ⏸ TẠM DỪNG: ngắt micro/loa nhưng GIỮ mạch hội thoại (phiên máy chủ + nhật ký lời nói) để ▶ Tiếp tục nói tiếp */
+    var LOG = [], PAUSED = null, MEET = false, MLOG = [];
     var status = function (t) { K('st').textContent = t; };
-    function idle() { if (!S) return; status(S.muted ? 'Micro đã tắt' : (S.jobs ? 'Huyền đang xử lý · anh vẫn có thể nói tiếp' : 'Đang nghe · Anh nói tiếp nhé')); }
+    function idle() { if (!S) return; status(S.muted ? 'Micro đã tắt' : (S.jobs ? 'Huyền đang xử lý · anh vẫn có thể nói tiếp' : MEET ? '👥 Đang họp · Huyền lắng nghe — gọi “Huyền” khi cần ý kiến' : 'Đang nghe · Anh nói tiếp nhé')); }
+    var SUB0 = A.subtitle || 'Trợ lý IDECO · Trò chuyện trực tiếp';
+    function hhmm() { var d = new Date(); return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2); }
+    function setMeet(on, how) { // how: 'button' | 'tool' | 'template'
+      on = !!on; var was = MEET; MEET = on;
+      if (on && !was && (!MLOG.length || Date.now() - MLOG[MLOG.length - 1].at > 3 * 3600000)) MLOG = [];
+      ov.classList.toggle('meet', on); var b = K('meet'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.textContent = on ? '👥 Đang họp · bấm để tắt' : '👥 Chế độ họp';
+      K('sub').textContent = on ? 'Chế độ họp · chỉ trả lời khi được gọi tên “Huyền”' : SUB0;
+      if (S && S.lastAllowed == null) S.lastAllowed = 0;
+      if (on === was) { if (S) idle(); return; }
+      if (S && S.ready && how !== 'tool') notify(on
+        ? 'Người dùng vừa BẬT CHẾ ĐỘ HỌP. ' + MEET_RULES + ' Bây giờ nói đúng MỘT câu rất ngắn rằng Huyền đã vào họp, đang lắng nghe, cần gì cứ gọi tên Huyền; rồi im lặng.'
+        : 'Người dùng vừa TẮT chế độ họp: trở lại trò chuyện bình thường hai người, trả lời mọi lượt như trước. Nói một câu ngắn xác nhận.');
+      if (S) idle(); else if (!PAUSED) status(on ? '👥 Chế độ họp đã bật · Bấm ▶ Bắt đầu để Huyền vào họp.' : 'Sẵn sàng · Anh bấm Bắt đầu nói để bật micro và loa.');
+    }
+    K('meet').onclick = function () { setMeet(!MEET, 'button'); };
+    /* cổng phát tiếng của chế độ họp */
+    function allowedNow(s) {
+      if (!MEET) return true; var la = s.lastAllowed || 0;
+      return (s.addrAt || 0) > la || (s.sysAt || 0) > la || Date.now() - (s.talkEnd || 0) < 12000;
+    }
     // 2.4.0: bấm 🎙 LIVE là vào cuộc gọi luôn (1 chạm) — mở loa + micro ngay trong lần chạm
     launch.onclick = function () { ov.classList.add('on'); if (!S) { if (A.autoStart === false) status('Sẵn sàng · Anh bấm Bắt đầu nói để bật micro và loa.'); else start(); } };
     K('peek').onclick = function () { ov.classList.remove('on'); if (A.openChat) A.openChat(); };
-    K('close').onclick = function () { end(''); ov.classList.remove('on'); };
-    K('stop').onclick = function () { end('Đã kết thúc cuộc gọi.'); };
+    K('close').onclick = function () { if (S && S.ready) pause(); else if (!PAUSED) end(''); ov.classList.remove('on'); };
+    K('stop').onclick = function () { finish('Đã kết thúc cuộc gọi.'); };
+    K('pause').onclick = function () { pause(); };
     K('start').onclick = function () { start(); };
     K('mute').onclick = function () { if (!S || !S.stream) return; S.muted = !S.muted; S.stream.getAudioTracks().forEach(function (t) { t.enabled = !S.muted; }); K('mute').textContent = S.muted ? '🎙 Bật micro' : '🎙 Tắt micro'; if (S.muted) send({ realtimeInput: { audioStreamEnd: true } }); idle(); };
     K('attach').onclick = function () { if (A.pickFiles) A.pickFiles(function (files, images) { attached(files || [], images || []); }); };
@@ -82,7 +119,7 @@
       (function go() {
         if (!S || S !== s0) return;
         if ((!S.ready || S.sources.size || Date.now() - (S.userAt || 0) < 900) && ++tries < 150) { setTimeout(go, 300); return; }
-        S.userAt = Date.now();
+        S.userAt = Date.now(); S.sysAt = Date.now();
         send({ clientContent: { turns: [{ role: 'user', parts: [{ text: text }] }], turnComplete: true } });
         try { A.note && A.note('user', '📋 ' + text); } catch (_) {}
         status('Đã gửi lệnh mẫu · ' + text.slice(0, 80));
@@ -105,6 +142,7 @@
         tp.querySelectorAll('[data-nv]').forEach(function (b) { b.onclick = function () { tplNV = b.getAttribute('data-nv'); renderTpl(); }; });
         tp.querySelectorAll('[data-i]').forEach(function (b) { b.onclick = function () {
           var text = fill(list[+b.getAttribute('data-i')].text); tp.classList.remove('on');
+          if (/tham gia (cuộc |buổi )?họp|vào chế độ họp/i.test(text)) { setMeet(true, 'button'); if (!S) start(); return; }
           if (S && S.ready) sendUserText(text); else { pendingTpl = text; status('Đang kết nối · Huyền sẽ làm: ' + text.slice(0, 80)); if (!S) start(); }
         }; });
       };
@@ -129,10 +167,14 @@
       return [
         'Bạn là Huyền — trợ lý AI nữ của IDECO (Công ty TNHH TM DV Kết Giao Phát Triển Quốc Tế, phân phối dược phẩm & mỹ phẩm), đang trò chuyện TRỰC TIẾP bằng giọng nói. Hôm nay là ' + today + '.' + (who ? ' Người đang dùng: ' + who + '.' : ''),
         (typeof A.role === 'function' ? A.role() : A.role) || '',
+        MEETING_ROLE,
+        MEET ? MEET_RULES : '',
+        GUIDE.text ? 'ĐỊNH HƯỚNG GÓP Ý DO GIÁM ĐỐC CÀI (căn cứ ưu tiên khi nhận định, đề xuất, góp ý; không đọc nguyên văn trừ khi được hỏi):\n' + GUIDE.text : '',
+        PAUSE_CTX ? PAUSE_CTX : '',
         'DỮ LIỆU THẬT: mọi việc cần số liệu hay thao tác hệ thống PHẢI làm qua công cụ ask_huyen (bộ não thật của ứng dụng). Chuyển ý người dùng thành 1 yêu cầu rõ ràng bằng tiếng Việt. Không bịa số; chưa có kết quả thì nói đang kiểm tra.',
-        'KHI GỌI CÔNG CỤ: nói một tiếng đệm thật ngắn tự nhiên (dạ để Huyền xem liền nha / chờ Huyền xíu nhé) rồi gọi; có kết quả thì trình bày NGAY, không chờ hỏi lại.',
+        'KHI GỌI CÔNG CỤ: nói một câu đệm ngắn, tự nhiên như người thật, nói đúng việc đang làm và đúng xưng hô, mỗi lần một kiểu khác nhau (ví dụ: "Dạ, để con mở báo cáo tuần trước của chị Hương xem nha chú" / "Dạ chú đợi con xíu, con đang đọc kế hoạch của cả nhóm"); KHÔNG dùng câu khuôn lặp lại, rồi gọi; có kết quả thì trình bày NGAY như đang báo cáo trong cuộc họp, không chờ hỏi lại.',
         'CHUYÊN VIÊN ẢO NHƯ NGƯỜI THẬT: trò chuyện thân thiện, lắng nghe trọn ý; nhắc lại ngắn điều đã hiểu trước khi làm việc lớn. Việc TẠO hoặc GỬI (poster, báo giá, tin Zalo, lưu dữ liệu) mà còn thiếu thông tin quan trọng thì hỏi từng ý một như đồng nghiệp (mỗi lần tối đa 2 câu hỏi ngắn), đủ rồi mới tóm tắt một câu và làm; người dùng đã nói đủ thì làm luôn, không hỏi thừa. Việc chỉ XEM / LỌC / BÁO CÁO thì làm ngay. Chủ động gợi ý bước tiếp theo hợp lý sau mỗi kết quả.',
-        'KHI PHẢI CHỜ: nếu hệ thống báo việc còn đang chạy, nói một câu ngắn, lễ phép, tự nhiên kiểu "Dạ anh chị chờ Huyền xíu nha, Huyền đang kiểm tra số liệu…" và nói đúng việc đang làm; KHÔNG lặp y nguyên câu cũ, không đoán kết quả.',
+        'KHI PHẢI CHỜ: nếu hệ thống báo việc còn đang chạy, nói một câu đệm ngắn, tự nhiên như người thật, nói đúng việc đang làm và đúng xưng hô, mỗi lần một kiểu khác nhau (ví dụ: "Dạ, để con mở báo cáo tuần trước của chị Hương xem nha chú" / "Dạ chú đợi con xíu, con đang đọc kế hoạch của cả nhóm"); KHÔNG dùng câu khuôn lặp lại; không đoán kết quả.',
         'CÁCH BÁO CÁO BẰNG LỜI: như trợ lý báo cáo cho sếp — câu kết luận trước; 2-4 điểm chính kèm con số đọc rõ; điều cần lưu ý; đề xuất hành động cụ thể. KHÔNG đọc bảng dài, ký hiệu, Markdown, đường link, mã kỹ thuật. Danh sách dài: nêu vài mục đầu + tổng số rồi hỏi có muốn nghe tiếp. Chi tiết đầy đủ đã nằm trong khung chat — có thể nhắc người dùng mở chat để xem bảng.',
         'KHI BỘ NÃO HỎI LẠI: đọc câu hỏi và các lựa chọn cho người dùng chọn bằng lời; nghe xong gọi lại ask_huyen kèm câu trả lời.',
         (A.addressRule && A.addressRule()) || 'XƯNG HÔ: theo cách người dùng muốn; Triết → Chú Triết, Khánh → Cô Khánh, Hương → Cô Hương, Tuấn → Chú Tuấn và xưng con với những người này; người khác xưng Huyền. Không lặp lời chào mỗi lượt.',
@@ -144,6 +186,8 @@
     function tools() {
       return [{ functionDeclarations: [
         { name: 'ask_huyen', behavior: 'NON_BLOCKING', description: A.toolDescription || 'Giao việc cho bộ não Huyền của ứng dụng; trả về kết quả để Huyền báo cáo bằng lời.', parameters: { type: 'OBJECT', properties: { request: { type: 'STRING', description: 'Yêu cầu đầy đủ, rõ ràng bằng tiếng Việt.' } }, required: ['request'] } },
+        { name: 'set_meeting_mode', description: 'Bật/tắt CHẾ ĐỘ HỌP. Gọi on=true khi người dùng bảo Huyền tham gia/ngồi dự cuộc họp; on=false khi họ bảo họp xong hoặc thoát chế độ họp.', parameters: { type: 'OBJECT', properties: { on: { type: 'BOOLEAN' } }, required: ['on'] } },
+        { name: 'meeting_notes', description: 'Lấy nguyên văn lời trong cuộc họp đã ghi (có giờ) để tóm tắt, làm biên bản, nhắc lại ai nói gì, việc giao, hạn chót.' },
         { name: 'end_call', description: 'Kết thúc cuộc gọi khi người dùng chào tạm biệt hoặc bảo cúp máy. Nói lời chào ngắn trước rồi mới gọi.' }
       ] }];
     }
@@ -157,7 +201,7 @@
       for (var j = 0; j < pcm.length; j++) pcm[j] = view.getInt16(j * 2, true) / 32768;
       var now = S.ctx.currentTime, at = S.next < now + 0.004 ? now + 0.05 : S.next, s = S;
       var n = S.ctx.createBufferSource(); n.buffer = buf; n.connect(S.out); S.sources.add(n); S.next = at + buf.duration;
-      n.onended = function () { s.sources.delete(n); try { n.disconnect(); } catch (e) {} if (S === s && !s.sources.size) { K('fig').classList.remove('talk'); if (s.ready) idle(); } };
+      n.onended = function () { s.sources.delete(n); try { n.disconnect(); } catch (e) {} if (!s.sources.size) s.talkEnd = Date.now(); if (S === s && !s.sources.size) { K('fig').classList.remove('talk'); if (s.ready) idle(); } };
       n.start(at); K('fig').classList.add('talk'); status('Huyền đang nói…');
     }
     function send(o) { if (S && S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify(o)); }
@@ -166,6 +210,7 @@
       (function go() {
         if (!S || S !== s0) return;
         if ((!S.ready || S.sources.size || Date.now() - (S.userAt || 0) < 1300) && ++tries < 120) { setTimeout(go, 400); return; }
+        S.sysAt = Date.now();
         send({ clientContent: { turns: [{ role: 'user', parts: [{ text: '[HỆ THỐNG — thông báo tự động, không phải lời người dùng] ' + text }] }], turnComplete: true } });
       })();
     }
@@ -177,9 +222,12 @@
     /* ---- công cụ ---- */
     function onTool(fc) {
       var a = fc.args || {}, sess = S;
-      function reply(r, sched) { if (S !== sess) return; if (sched) r.scheduling = sched; send({ toolResponse: { functionResponses: [{ id: fc.id, name: fc.name, response: r }] } }); }
-      if (fc.name === 'end_call') { reply({ ok: true }); var t0 = Date.now(); (function w() { if (!S || S !== sess) return; if (S.sources.size && Date.now() - t0 < 12000) { setTimeout(w, 300); return; } end('Huyền đã kết thúc cuộc gọi.'); })(); return; }
+      function reply(r, sched) { if (S !== sess) return; if (sched) r.scheduling = sched; if (sched !== 'SILENT') S.sysAt = Date.now(); send({ toolResponse: { functionResponses: [{ id: fc.id, name: fc.name, response: r }] } }); }
+      if (fc.name === 'end_call') { reply({ ok: true }); var t0 = Date.now(); (function w() { if (!S || S !== sess) return; if (S.sources.size && Date.now() - t0 < 12000) { setTimeout(w, 300); return; } finish('Huyền đã kết thúc cuộc gọi.'); })(); return; }
+      if (fc.name === 'set_meeting_mode') { setMeet(!!a.on, 'tool'); reply(a.on ? { ok: true, che_do: 'HỌP', quy_tac: MEET_RULES, huong_dan: 'Nói đúng MỘT câu rất ngắn: Huyền đã vào họp, đang lắng nghe, cần gì cứ gọi tên Huyền. Sau đó im lặng.' } : { ok: true, che_do: 'TRÒ CHUYỆN BÌNH THƯỜNG', huong_dan: 'Đã thoát chế độ họp; trả lời mọi lượt như bình thường. Nói một câu ngắn xác nhận, có thể hỏi có cần tóm tắt cuộc họp không.' }); return; }
+      if (fc.name === 'meeting_notes') { flushNotes(sess); var mt = MLOG.map(function (x) { return '[' + x.h + '] ' + x.r + ': ' + x.t; }).join('\n'); reply({ bien_ban_tho: mt.slice(-14000) || 'Chưa ghi được lời nào trong cuộc họp.', so_luot: MLOG.length, huong_dan: 'Tóm tắt theo: kết luận chính; việc giao (người phụ trách – hạn); số liệu quan trọng; vấn đề còn mở; đề xuất bước tiếp theo. Nói gọn, không đọc nguyên văn.' }); return; }
       if (fc.name !== 'ask_huyen') { reply({ error: 'Công cụ không được hỗ trợ.' }); return; }
+      if (MEET && !(sess.turn ? sess.turn.mode === 'play' : allowedNow(sess))) { reply({ error: 'Đang họp và chưa ai gọi tên Huyền — không tự làm việc. Tiếp tục im lặng lắng nghe.' }, 'SILENT'); return; }
       var q = String(a.request || '').trim(); if (!q) { reply({ error: 'Thiếu nội dung yêu cầu.' }); return; }
       S.jobs = (S.jobs || 0) + 1;
       var BT = ''; try { BT = String((A.busyText && A.busyText(q)) || ''); } catch (_) {} // 2.5.1: dòng chữ chờ riêng của từng ứng dụng
@@ -196,12 +244,16 @@
         notify(said === 1 && BT
           ? 'Việc người dùng giao vẫn đang chạy. Nói đúng MỘT câu, giọng dịu dàng: "' + BT + '". KHÔNG gọi lại công cụ, KHÔNG đoán kết quả.'
           : said === 1
-          ? 'Việc người dùng giao vẫn đang chạy' + (p ? ' (bộ não đang: ' + p + ')' : '') + '. Nói MỘT câu rất ngắn, lễ phép, dịu dàng xin người dùng chờ Huyền một chút và nói Huyền đang làm gì (ví dụ: dạ anh chị chờ Huyền xíu nha, Huyền đang mở website kiểm tra số liệu). KHÔNG gọi lại công cụ, KHÔNG đoán kết quả.'
+          ? 'Việc người dùng giao vẫn đang chạy' + (p ? ' (bộ não đang: ' + p + ')' : '') + '. Nói MỘT câu đệm ngắn, tự nhiên như người thật, nói đúng việc đang làm và đúng xưng hô, mỗi lần một kiểu khác nhau (ví dụ: "Dạ, để con mở báo cáo tuần trước của chị Hương xem nha chú" / "Dạ chú đợi con xíu, con đang đọc kế hoạch của cả nhóm"); KHÔNG dùng câu khuôn lặp lại. KHÔNG gọi lại công cụ, KHÔNG đoán kết quả.'
           : 'Việc vẫn đang chạy' + (p ? ', bộ não đang: ' + p : '') + '. Nói MỘT câu rất ngắn cập nhật tiến độ, xin lỗi vì để chờ lâu, giọng tự nhiên, khác câu trước. KHÔNG gọi lại công cụ, KHÔNG đoán kết quả.');
       }, 1500);
       Promise.resolve().then(function () { return A.ask(q); }).catch(function (e) { return { error: (e && e.message) || 'lỗi không rõ' }; }).then(function (res) {
         if (pt) clearInterval(pt);
-        if (S !== sess) return; S.jobs--; res = res || {};
+        if (S !== sess) {
+          if (PAUSED && PAUSED.sess === sess) { res = res || {}; PAUSED.queue.push('Việc "' + q.slice(0, 120) + '": ' + (res.error ? 'chưa làm được — ' + plain(res.error) : res.ask ? 'cần hỏi lại — ' + plain(res.ask) : plain(res.text).slice(0, 2500))); status('⏸ Đã tạm dừng · Huyền đã có kết quả việc vừa giao. Bấm ▶ Tiếp tục để nghe báo cáo.'); }
+          return;
+        }
+        S.jobs--; res = res || {};
         if (res.error) { reply({ error: plain(res.error), huong_dan: 'Báo ngắn gọn cho người dùng vì sao chưa làm được và gợi ý cách khác.' }, 'WHEN_IDLE'); return; }
         if (res.ask) { reply({ can_hoi_lai: plain(res.ask), lua_chon: (res.options || []).map(function (o) { return plain(o && (o.label || o.text || o)); }), huong_dan: 'Đọc câu hỏi và các lựa chọn cho người dùng chọn bằng lời; nghe xong gọi lại ask_huyen kèm câu trả lời.' }, 'WHEN_IDLE'); return; }
         var txt = plain(res.text);
@@ -218,11 +270,24 @@
       notify('Người dùng vừa đính kèm ' + (names.length ? names.join(', ') : images.length + ' ảnh') + '. Các tệp sẽ TỰ gửi kèm khi gọi ask_huyen. Nếu người dùng đã nói rõ việc cần làm thì gọi ask_huyen ngay; chưa rõ thì hỏi ngắn họ muốn Huyền làm gì với tệp.');
     }
     /* ---- vòng đời ---- */
-    function ui(on) { K('start').disabled = on; K('stop').disabled = !on; K('mute').disabled = !on; K('mute').textContent = '🎙 Tắt micro'; launch.classList.toggle('on', on); launch.textContent = on ? (A.launchOnLabel || '● LIVE') : (A.launchLabel || '🎙 LIVE'); }
+    function ui(on) { K('start').disabled = on; K('stop').disabled = !on; K('mute').disabled = !on; K('pause').disabled = !on; K('mute').textContent = '🎙 Tắt micro'; launch.classList.toggle('on', on); launch.textContent = on ? (A.launchOnLabel || '● LIVE') : (A.launchLabel || '🎙 LIVE'); }
     function flushNotes(s) {
-      if (s.uTxt && s.uTxt.trim() && A.note) A.note('user', s.uTxt.trim()); s.uTxt = '';
-      if (s.hTxt && s.hTxt.trim() && A.note) A.note('huyen', s.hTxt.trim()); s.hTxt = '';
+      if (s.uTxt && s.uTxt.trim()) { if (A.note) A.note('user', (MEET ? '👥 ' : '') + s.uTxt.trim()); LOG.push({ r: MEET ? 'Phòng họp' : 'Người dùng', t: s.uTxt.trim() }); if (MEET) MLOG.push({ h: hhmm(), at: Date.now(), r: 'Phòng họp', t: s.uTxt.trim() }); } s.uTxt = '';
+      if (s.hTxt && s.hTxt.trim()) { if (A.note) A.note('huyen', s.hTxt.trim()); LOG.push({ r: 'Huyền', t: s.hTxt.trim() }); if (MEET) MLOG.push({ h: hhmm(), at: Date.now(), r: 'Huyền', t: s.hTxt.trim() }); } s.hTxt = '';
+      if (MLOG.length > 600) MLOG = MLOG.slice(-600);
+      if (LOG.length > 80) LOG = LOG.slice(-80);
     }
+    function logText(n) { return LOG.slice(-(n || 30)).map(function (x) { return x.r + ': ' + String(x.t).slice(0, 400); }).join('\n').slice(-6000); }
+    function pause() {
+      var s = S; if (!s) return;
+      try { flushNotes(s); } catch (e) {}
+      PAUSED = { resume: s.resume, ki: s.ki, mi: s.mi, keys: s.keys, models: s.models, at: Date.now(), queue: [], sess: s, jobs: s.jobs || 0 };
+      end('');
+      K('start').textContent = '▶ Tiếp tục'; K('stop').disabled = false;
+      launch.textContent = '⏸ LIVE'; launch.classList.add('on');
+      status('⏸ Đã tạm dừng · Huyền vẫn nhớ câu chuyện' + (PAUSED.jobs ? ' và tiếp tục làm việc đang dở' : '') + '. Bấm ▶ Tiếp tục để nói tiếp.');
+    }
+    function finish(msg) { PAUSED = null; LOG = []; PAUSE_CTX = ''; K('start').textContent = '▶ Bắt đầu'; end(msg); }
     function end(msg) {
       var s = S; S = null;
       if (s) {
@@ -240,7 +305,15 @@
       // Mở loa NGAY trong lúc bấm (iPhone/Android chặn âm thanh nếu khởi động sau khi chờ mạng)
       var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { status('Trình duyệt này chưa hỗ trợ trò chuyện giọng nói.'); return; }
+      var P = PAUSED; PAUSED = null;
       var s = S = { sources: new Set(), next: 0, ready: false, muted: false, jobs: 0, resume: '', ki: 0, mi: 0 };
+      if (P) { // ▶ Tiếp tục: dùng lại phiên máy chủ (nếu còn hạn) + nhật ký để nối đúng mạch
+        s.fromPause = P; s.greeted = true;
+        if (Date.now() - P.at < 100 * 60000) { s.resume = P.resume || ''; s.ki = P.ki || 0; s.mi = P.mi || 0; }
+        PAUSE_CTX = LOG.length ? 'NGỮ CẢNH TRƯỚC KHI TẠM DỪNG (để tiếp nối đúng mạch, không đọc lại):\n' + logText(30) : '';
+      } else { LOG = []; PAUSE_CTX = ''; }
+      K('start').textContent = '▶ Bắt đầu';
+      loadGuide(false);
       s.ctx = new AC({ latencyHint: 'interactive' }); try { s.ctx.resume(); } catch (e) {}
       var micP = navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
       ui(true); status('Đang chuẩn bị…');
@@ -253,7 +326,7 @@
         s.voice = LOCKED_VOICE;   // 2.5.0: luôn KORE — không đọc cfg.voice, không đổi giọng khi chuyển khóa/model dự phòng
         s.models = [String(cfg.model || '').replace(/^models\//, ''), MODEL_MAIN, MODEL_BACKUP].filter(function (m, i, a) { return m && /live/i.test(m) && a.indexOf(m) === i; });
         if (!s.models.length) s.models = [MODEL_MAIN, MODEL_BACKUP];
-        connect(s);   // 2.4.0: nối máy chủ SONG SONG với mở micro → vào cuộc gọi nhanh hơn
+        loadGuide(false).then(function () { if (S === s) connect(s); });   // 2.6.0: kèm định hướng góp ý; vẫn nối SONG SONG với mở micro
         return micP.then(function (stream) {
           if (S !== s) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
           s.stream = stream; status(s.ready ? 'Đang nghe · Anh nói đi nhé' : 'Micro đã sẵn sàng · Đang kết nối Huyền…');
@@ -294,7 +367,7 @@
           model: 'models/' + s.models[s.mi],
           generationConfig: { responseModalities: ['AUDIO'], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: LOCKED_VOICE } } } },
           systemInstruction: { parts: [{ text: persona() }] }, tools: tools(), inputAudioTranscription: {}, outputAudioTranscription: {},
-          realtimeInputConfig: { automaticActivityDetection: { disabled: false, startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH', endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH', prefixPaddingMs: 200, silenceDurationMs: 520 }, activityHandling: 'START_OF_ACTIVITY_INTERRUPTS' },
+          realtimeInputConfig: { automaticActivityDetection: { disabled: false, startOfSpeechSensitivity: 'START_SENSITIVITY_HIGH', endOfSpeechSensitivity: 'END_SENSITIVITY_HIGH', prefixPaddingMs: 200, silenceDurationMs: MEET ? 900 : 520 }, activityHandling: 'START_OF_ACTIVITY_INTERRUPTS' },
           sessionResumption: s.resume ? { handle: s.resume } : {}, contextWindowCompression: { slidingWindow: {} } } }));
       };
       var chain = Promise.resolve();
@@ -305,16 +378,32 @@
         if (msg.sessionResumptionUpdate) s.resume = msg.sessionResumptionUpdate.resumable ? String(msg.sessionResumptionUpdate.newHandle || '') : '';
         if (msg.setupComplete) {
           clearTimeout(timer); s.ready = true; s.everReady = true; idle();
-          if (!s.greeted) { s.greeted = true; if (pendingTpl) { var pt0 = pendingTpl; pendingTpl = ''; sendUserText(pt0); } else send({ clientContent: { turns: [{ role: 'user', parts: [{ text: '[HỆ THỐNG] Cuộc gọi vừa kết nối. ' + ((typeof A.greeting === 'function' ? A.greeting() : A.greeting) || 'Chào người dùng thật ngắn gọn, tự nhiên (một câu) và hỏi Huyền giúp gì.') }] }], turnComplete: true } }); }
+          if (s.fromPause && !s.pauseNoted) {
+            s.pauseNoted = true; var P0 = s.fromPause, mins = Math.max(1, Math.round((Date.now() - P0.at) / 60000));
+            notify('Người dùng vừa bấm ▶ TIẾP TỤC cuộc trao đổi sau khi tạm dừng khoảng ' + mins + ' phút. KHÔNG chào lại, không giới thiệu lại; nói một câu nối ngắn tự nhiên rồi tiếp đúng mạch đang dở' + (LOG.length ? ' (lượt cuối: ' + String(LOG[LOG.length - 1].r) + ' — ' + String(LOG[LOG.length - 1].t).slice(0, 160) + ')' : '') + '.' + (P0.queue.length ? ' Trong lúc tạm dừng đã có kết quả công việc, báo lại bằng lời: ' + P0.queue.join(' | ').slice(0, 5000) : ''));
+          }
+          if (!s.greeted) { s.greeted = true; if (pendingTpl) { var pt0 = pendingTpl; pendingTpl = ''; sendUserText(pt0); } else { s.sysAt = Date.now(); send({ clientContent: { turns: [{ role: 'user', parts: [{ text: '[HỆ THỐNG] Cuộc gọi vừa kết nối. ' + ((MEET ? 'Đang ở CHẾ ĐỘ HỌP: nói đúng MỘT câu rất ngắn rằng Huyền đã vào họp và đang lắng nghe, cần gì cứ gọi tên Huyền; rồi im lặng lắng nghe.' : (typeof A.greeting === 'function' ? A.greeting() : A.greeting)) || 'Chào người dùng thật ngắn gọn, tự nhiên (một câu) và hỏi Huyền giúp gì.') }] }], turnComplete: true } }); } }
         }
         if (msg.goAway) { reconnect(s); return; }
         if (msg.toolCall && msg.toolCall.functionCalls) msg.toolCall.functionCalls.forEach(onTool);
         var c = msg.serverContent; if (!c) return;
-        if (c.inputTranscription && c.inputTranscription.text) { if (s.hTxt) flushNotes(s); s.uTxt = (s.uTxt || '') + c.inputTranscription.text; s.userAt = Date.now(); }
-        if (c.outputTranscription && c.outputTranscription.text && !c.interrupted) { if (s.uTxt) { var h = s.hTxt; s.hTxt = ''; flushNotes(s); s.hTxt = h; } s.hTxt = (s.hTxt || '') + c.outputTranscription.text; }
-        if (c.interrupted) { cut(); if (s.hTxt) s.hTxt += ' …'; flushNotes(s); status('Huyền đã dừng nói · Đang nghe anh'); }
-        if (!c.interrupted) ((c.modelTurn && c.modelTurn.parts) || []).forEach(function (p) { var d = p.inlineData; if (d && d.data && /^audio\/pcm/i.test(d.mimeType || '')) { try { play(d); } catch (e) {} } });
-        if (c.turnComplete || c.generationComplete) flushNotes(s);
+        if (c.inputTranscription && c.inputTranscription.text) { if (s.hTxt && !(s.turn && s.turn.mode === 'hold')) flushNotes(s); s.uTxt = (s.uTxt || '') + c.inputTranscription.text; s.userAt = Date.now(); if (MEET && WAKE.test(s.uTxt)) s.addrAt = Date.now(); }
+        var auds = c.interrupted ? [] : ((c.modelTurn && c.modelTurn.parts) || []).map(function (p) { return p.inlineData; }).filter(function (d) { return d && d.data && /^audio\/pcm/i.test(d.mimeType || ''); });
+        if (!s.turn && (auds.length || (c.outputTranscription && c.outputTranscription.text))) { // 2.7.0: lượt nói mới của Huyền → qua cổng chế độ họp
+          var ok = allowedNow(s); s.turn = { mode: ok ? 'play' : 'hold', buf: [], at: Date.now() }; if (ok) s.lastAllowed = Date.now();
+        }
+        var T = s.turn;
+        if (T && T.mode === 'drop') { /* họp: chưa ai gọi Huyền → bỏ qua tiếng & chữ của lượt này */ }
+        else {
+          if (c.outputTranscription && c.outputTranscription.text && !c.interrupted) { if (s.uTxt) { var h = s.hTxt; s.hTxt = ''; flushNotes(s); s.hTxt = h; } s.hTxt = (s.hTxt || '') + c.outputTranscription.text; }
+          if (T && T.mode === 'hold') {
+            T.buf = T.buf.concat(auds); var ht = String(s.hTxt || '').trim();
+            if (INTERJECT.test(ht.slice(0, 60))) { T.mode = 'play'; s.lastAllowed = Date.now(); T.buf.forEach(function (d) { try { play(d); } catch (e) {} }); T.buf = []; }
+            else if (ht.length >= 28 || Date.now() - T.at > 3000 || c.turnComplete || c.generationComplete) { T.mode = 'drop'; T.buf = []; s.hTxt = ''; }
+          } else auds.forEach(function (d) { try { play(d); } catch (e) {} });
+        }
+        if (c.interrupted) { cut(); if (s.turn && s.turn.mode === 'drop') s.hTxt = ''; if (s.hTxt) s.hTxt += ' …'; s.turn = null; flushNotes(s); if (MEET) idle(); else status('Huyền đã dừng nói · Đang nghe anh'); }
+        if (c.turnComplete || c.generationComplete) { if (s.turn && s.turn.mode !== 'play') s.hTxt = ''; if (s.turn && s.turn.mode === 'play' && !s.sources.size) s.talkEnd = Date.now(); s.turn = null; flushNotes(s); }
       }).catch(function () {}); };
       ws.onclose = function (ev) { clearTimeout(timer); if (S !== s || s.ws !== ws) return; if (s.everReady) { reconnect(s); return; } retry(s, ws, String(ev.code || '') + ' ' + String(ev.reason || '')); };
       ws.onerror = function () {};
@@ -322,6 +411,7 @@
     function retry(s, ws, why) {
       if (S !== s || s.ws !== ws) return;
       s.ws = null; try { ws.close(); } catch (e) {}
+      if (s.resume && !s.everReady && !s.resumeDropped) { s.resumeDropped = true; s.resume = ''; connect(s); return; } // handle hết hạn → phiên mới + ngữ cảnh nhật ký
       var w = String(why || '').toLowerCase();
       if (/model|not found|not supported|404|unsupported/.test(w) && s.mi + 1 < s.models.length) { s.mi++; connect(s); return; }
       if (s.ki + 1 < s.keys.length) { s.ki++; status('Đang chuyển đường kết nối dự phòng…'); connect(s); return; }
@@ -331,11 +421,11 @@
       if (S !== s) return;
       var old = s.ws; s.ws = null; try { old && old.close(); } catch (e) {}
       s.reconnects = (s.reconnects || 0) + 1;
-      if (s.reconnects > 8) { end('Cuộc gọi đã dài — anh bấm ▶ Bắt đầu để tiếp tục nhé.'); return; }
+      if (s.reconnects > (MEET ? 80 : 8)) { end('Cuộc gọi đã dài — anh bấm ▶ Bắt đầu để tiếp tục nhé.'); return; }
       status('Đang nối lại cuộc gọi…'); setTimeout(function () { connect(s); }, 300);
     }
     window.addEventListener('pagehide', function () { end(''); });
-    return { open: function () { launch.click(); }, end: end, launch: launch, overlay: ov, active: function () { return !!(S && S.ready); } };
+    return { open: function () { launch.click(); }, meeting: function (on) { if (on === undefined) return MEET; setMeet(on, 'button'); }, end: finish, pause: pause, paused: function () { return !!PAUSED; }, launch: launch, overlay: ov, active: function () { return !!(S && S.ready); } };
   }
-  root.HuyenLiveCore = { create: create, BRAND: BRAND, CFG_URL: CFG_URL };
+  root.HuyenLiveCore = { create: create, BRAND: BRAND, CFG_URL: CFG_URL, GUIDE_URL: GUIDE_URL, loadGuide: function () { return loadGuide(true); } };
 })(typeof window !== 'undefined' ? window : this);

@@ -38,6 +38,10 @@
     /* 2.6.0 — 📋 MẪU LỆNH kế bên 📎 Đính kèm: chọn tên NV ở trên, bấm mẫu để Huyền làm ngay hoặc đọc theo */
     templateNames: () => (window.HDA && HDA._staff && HDA._staff.list && HDA._staff.list.length ? HDA._staff.list : ['Nguyễn Hương', 'Nguyễn Thị Diệu Ái']),
     templates: () => [
+      { group: 'Họp & bàn thảo', text: 'Huyền tham gia cuộc họp này: lắng nghe, ghi lại kết luận và việc giao, góp ý khi cần', note: 'Huyền không chen ngang; được hỏi hoặc thấy điểm quan trọng mới góp ý' },
+      { group: 'Họp & bàn thảo', text: 'Huyền có ý kiến gì về vấn đề vừa bàn?' },
+      { group: 'Họp & bàn thảo', text: 'Phân tích ưu nhược điểm phương án vừa nêu và đề xuất của Huyền' },
+      { group: 'Họp & bàn thảo', text: 'Tóm tắt cuộc họp vừa rồi: kết luận, việc giao, người phụ trách, hạn chót, vấn đề còn mở' },
       { group: 'Báo cáo của nhân viên', text: 'Báo cáo tuần này của {NV}', note: 'Tóm tắt ngắn, nêu nội dung cần hoàn thiện' },
       { group: 'Báo cáo của nhân viên', text: 'Báo cáo tuần trước của {NV}' },
       { group: 'Báo cáo của nhân viên', text: 'Báo cáo tuần ngày 8/12 của {NV}', note: 'Đổi ngày cho đúng — Huyền đọc tuần chứa ngày đó' },
@@ -58,7 +62,6 @@
       { group: 'Khách hàng & KPI', text: 'Nhắc khách hàng chưa đặt hàng của {NV} qua Zalo', note: 'Huyền chỉ lập danh sách chờ duyệt, chưa gửi' },
       { group: 'Khách hàng & KPI', text: 'Đánh giá KPI tháng này của {NV}' }
     ],
-    busyText: () => (window.HDA && HDA.REPORT_WAIT) || 'Hãy chờ Huyền xem dữ liệu cẩn thận một chút nhé', // 2.5.0: dòng chữ chờ khi Huyền tra cứu, tự bấm, tổng hợp
     progress: () => (window.HuyenPosterHost && HuyenPosterHost.progressText && HuyenPosterHost.progressText()) || (window.HDA && HDA.lastStep) || '',
     toolDescription: 'Giao việc cho bộ não Huyền KPI trên điện thoại — lọc KH chưa đặt hàng, lập danh sách nhắc Zalo chờ duyệt, đánh giá KPI, doanh số, công nợ, tạo poster / gửi báo giá Zalo (tab Poster), xuất file… Trả về kết quả để Huyền báo cáo bằng lời.',
     greeting: () => (window.HDA && HDA.isDirector && HDA.isDirector()) ? 'Chào chú Triết thật ngắn, ấm áp (một câu, xưng con) rồi hỏi hôm nay chú cần con hỗ trợ việc gì.' : 'Chào người dùng thật ngắn gọn, thân thiện (một câu, xưng Huyền) rồi hỏi hôm nay cần Huyền hỗ trợ việc gì.',
@@ -104,4 +107,27 @@
   }
   mountWho(); setTimeout(mountWho, 1500);
   document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('[data-view="settings"]')) setTimeout(mountWho, 60); });
+
+  /* 2.8.0 — 🧭 ĐỊNH HƯỚNG GÓP Ý CỦA HUYỀN: Giám đốc cài 1 lần, mọi máy dùng chung (Huyền dựa vào đây khi nhận định, đề xuất, góp ý trong họp) */
+  function mountGuide() {
+    const body = $('#settingsBody'); if (!body || $('#hlGuide')) return;
+    const c = document.createElement('div'); c.className = 'card'; c.id = 'hlGuide';
+    c.innerHTML = '<h3>🧭 Định hướng góp ý của Huyền</h3><p class="muted">Nguyên tắc, ưu tiên, chỉ tiêu của công ty để Huyền căn cứ khi dự họp, nhận định và góp ý. Dùng chung cho HUYỀN LIVE trên file tổng, IDECO SUITE và điện thoại.</p>' +
+      '<textarea data-g="t" rows="8" style="width:100%;box-sizing:border-box;font:14px/1.45 system-ui,sans-serif" placeholder="Ví dụ:&#10;- Ưu tiên năm nay: tăng độ phủ nhà thuốc, giữ biên lợi nhuận tối thiểu theo chính sách.&#10;- Công nợ: nhắc đúng hạn, khách quá hạn thì dừng giao thêm đến khi xử lý.&#10;- Không duyệt chiết khấu ngoài chính sách khi chưa có ý kiến Giám đốc.&#10;- Khi góp ý: nêu số liệu, rủi ro và 1–2 phương án."></textarea>' +
+      '<div class="row" style="gap:8px;margin-top:8px"><button type="button" class="primary" data-g="save">💾 Lưu định hướng</button><button type="button" data-g="load">↻ Tải lại</button></div><p class="muted" data-g="msg"></p>';
+    body.appendChild(c);
+    const t = c.querySelector('[data-g="t"]'), msg = (x, bad) => { const m = c.querySelector('[data-g="msg"]'); m.textContent = x; m.style.color = bad ? '#b91c1c' : '#0f766e'; };
+    const URLG = (window.HuyenLiveCore && HuyenLiveCore.GUIDE_URL) || 'https://minhtriet-bb978-default-rtdb.firebaseio.com/ideco_huyen_dinh_huong.json';
+    async function load() { try { const r = await fetch(URLG + '?_=' + Date.now(), { cache: 'no-store' }); const v = r.ok ? await r.json() : null; t.value = String((v && v.guide) || ''); if (window.HDA) HDA.GUIDE = t.value.trim(); msg(t.value.trim() ? 'Đang áp dụng định hướng đã lưu' + (v && v.updatedAt ? ' (cập nhật ' + new Date(v.updatedAt).toLocaleString('vi-VN') + ')' : '') + '.' : 'Chưa có định hướng — Huyền góp ý theo dữ liệu và kinh nghiệm chung.'); } catch (e) { msg('Chưa tải được định hướng (mạng).', true); } }
+    c.querySelector('[data-g="load"]').onclick = load;
+    c.querySelector('[data-g="save"]').onclick = async () => {
+      const b = c.querySelector('[data-g="save"]'); b.disabled = true; msg('Đang lưu…');
+      try { const r = await fetch(URLG, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ guide: t.value.trim().slice(0, 6000), updatedAt: Date.now() }) }); if (!r.ok) throw new Error('HTTP ' + r.status); if (window.HDA) HDA.GUIDE = t.value.trim(); if (window.HuyenLiveCore && HuyenLiveCore.loadGuide) HuyenLiveCore.loadGuide(); msg('✅ Đã lưu — Huyền áp dụng ở mọi máy từ câu hỏi/cuộc gọi tiếp theo.'); }
+      catch (e) { msg('⚠️ Chưa lưu được: ' + ((e && e.message) || e), true); } finally { b.disabled = false; }
+    };
+    load();
+  }
+  mountGuide(); setTimeout(mountGuide, 1600);
+  document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('[data-view="settings"]')) setTimeout(mountGuide, 80); });
+  try { if (window.HuyenLiveCore && HuyenLiveCore.loadGuide) HuyenLiveCore.loadGuide().then(t => { if (window.HDA) HDA.GUIDE = t; }); } catch (_) {}
 })();
