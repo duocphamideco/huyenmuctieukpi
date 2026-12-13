@@ -32,6 +32,85 @@
     });
   }
   await requireLogin();
+  // Huyền Live — dùng lại phiên đăng nhập KPI. Không đưa mật khẩu vào hội thoại.
+  let reportPass='',modulePass='',working=false,previous=null;
+  async function reportQuery(q,boss=HDA.isDirector(),ui={},signal){
+    const R=HuyenReview, say=boss?'Dạ chú, con':'Huyền';
+    if(working)return {text:say+' đang xem một báo cáo, vui lòng chờ một chút ạ.'};
+    working=true;
+    try{
+      let p;
+      try{p=R.period(q)}catch(err){return {text:err.message}}
+      if(!p){previous={q,at:Date.now()};return {text:say+' cần biết kỳ muốn xem. Hôm nay, hôm qua hay từ ngày nào đến ngày nào ạ?'};}
+      await remoteReady;
+      if(!await loggedIn())throw Error();
+      ui.step?.('Mở AI-AGENT Mục tiêu KPI · Báo cáo giao dịch khách hàng');
+      const {tab,sk,info}=await HDA.ensureSkillTab('kpi',{focus:false});
+      if(info?.kind!=='kpi'||!info.url?.startsWith('https://duocphamideco.github.io/dashboadmuctieukehoach/'))throw Error();
+      const call=(fn,...args)=>HDA.page(tab.id,fn,args);
+      let s=await call('probe');
+      if((!s.reportReady&&!s.reportSystem&&!s.reportLogin)||s.agentLockOpen){
+        let result=await call('openModule','apps/BAO_CAO_GIAO_DICH_KH.html',modulePass||sk.adminPassword||'');
+        if(!result?.ok&&/mật khẩu quản trị/i.test(result?.error||'')){
+          modulePass=await R.password(true);
+          if(!modulePass)return {text:'Đã dừng trước khi đọc báo cáo.'};
+          signal?.throwIfAborted();
+          const check=await call('probe');
+          if(check.kind!=='kpi'||!check.url?.startsWith('https://duocphamideco.github.io/dashboadmuctieukehoach/'))throw Error();
+          result=await call('openModule','apps/BAO_CAO_GIAO_DICH_KH.html',modulePass);
+        }
+        if(!result?.ok){modulePass='';throw Error()}
+        for(let i=0;i<50;i++){
+          await HDA.sleep(300);signal?.throwIfAborted();
+          s=await call('probe');if(s.reportReady||s.reportSystem||s.reportLogin)break;
+        }
+      }
+      let clicked=false,submitted=false;
+      for(let i=0;i<18&&!s.reportReady;i++){
+        signal?.throwIfAborted();
+        if(s.agentLockOpen||!s.url?.startsWith('https://duocphamideco.github.io/dashboadmuctieukehoach/'))throw Error();
+        if(s.reportLogin&&!submitted){
+          if(!reportPass)reportPass=await R.password();
+          if(!reportPass)return {text:'Đã dừng trước khi đọc báo cáo.'};
+          signal?.throwIfAborted();
+          const check=await call('probe');
+          if(!check.reportLogin||check.agentLockOpen||check.url!==s.url)throw Error();
+          submitted=true;
+          const u=await call('frameUnlock',[reportPass]);
+          if(!u?.ok){reportPass='';throw Error()}
+        }else if(s.reportSystem&&!clicked){
+          clicked=true;
+          const hit=await call('click','Hệ thống');
+          if(!hit?.ok||hit.where!=='module')throw Error();
+        }
+        await HDA.sleep(250);s=await call('probe');
+      }
+      s=await call('probe');
+      if(!s.reportReady||!s.url?.startsWith('https://duocphamideco.github.io/dashboadmuctieukehoach/')||s.agentLockOpen||s.moduleNeedsPassword||!await loggedIn()){reportPass='';throw Error()}
+      signal?.throwIfAborted();
+      ui.step?.('Đối chiếu người khai, ngày giao dịch và giờ ghi nhận');
+      const raw=await HDA.fbGet('chamsockh','customers');
+      if(!raw||typeof raw!=='object')return {text:say+' chưa nhận được dữ liệu từ KPI, chưa thể kết luận.'};
+      signal?.throwIfAborted();
+      const verified=await call('probe');
+      if(!verified.reportReady||verified.moduleNeedsPassword||verified.agentLockOpen||!await loggedIn())throw Error();
+      const text=R.review(HDA.toRows(raw),q,p,boss);
+      previous={q,at:Date.now(),p};
+      return {text};
+    }catch(e){if(signal?.aborted)throw e;return {text:say+' chưa đọc được báo cáo. Vui lòng kiểm tra kết nối, đăng nhập KPI và quyền mở Báo cáo giao dịch khách hàng. Chỉ nhập mật khẩu trong ô bảo mật.'}}
+    finally{working=false}
+  }
+  function reviewRequest(q){
+    if(HuyenReview.wants(q))return q;
+    if(previous&&Date.now()-previous.at<180000&&HuyenReview.follow(q)){
+      if(!previous.p)return previous.q+' '+q;
+      const old=previous.q.replace(/(?:hôm (?:nay|qua|kia)|(?:tuần|tháng) (?:trước|này)|(?:từ |đến |ngày )*\d{1,2}\/\d{1,2}(?:\/\d{4})?)/gi,'');
+      return old+' '+q;
+    }
+    return '';
+  }
+  window.huyenKpiReview=async(q,boss)=>{const query=reviewRequest(q);return query?reportQuery(query,boss):null};
+
 
   const state = { skill: null, busy: false, ctl: null, history: [] };
   try { const got = await chrome.storage.local.get(HDA.CHAT_KEY); const c = got[HDA.CHAT_KEY] || {}; state.history = c.history || []; state.skill = c.skill || null; } catch (e) {}
@@ -278,9 +357,10 @@
     const dropLive = () => { if (live) { live.remove(); live = null; } };
     const t0 = Date.now();
     try {
-      const r = await HDA.runAgent(q, prior, state.skill, ui, state.ctl.signal);
+      const query=reviewRequest(q);
+      const r = query ? await reportQuery(query,HDA.isDirector(),ui,state.ctl.signal) : await HDA.runAgent(q, prior, state.skill, ui, state.ctl.signal);
       if (!show) box.remove(); else { box.querySelectorAll('div').forEach(x => { if (/suy nghĩ|kết nối lại|rút gọn|Đang chờ/.test(x.textContent)) x.remove(); }); box.querySelectorAll('.now').forEach(x => x.classList.remove('now')); if (!box.children.length) box.remove(); }
-      const meta = 'HUYỀN OPUS 5.6 · ' + Math.round((Date.now() - t0) / 1000) + 's';
+      const meta = (query?'HUYỀN · Giao dịch KH · ':'HUYỀN OPUS 5.6 · ') + Math.round((Date.now() - t0) / 1000) + 's';
       if (r.ask) { dropLive(); addAsk(r, q); state.history.push({ role: 'assistant', text: r.ask, ask: true, options: r.options, q, meta }); return r; }
       const text = HDA.sanitize(r.text);
       dropLive();
@@ -307,7 +387,7 @@
   HDA.voiceAsk = async function (q) {
     for (let i = 0; state.busy && i < 900; i++) await new Promise(r => setTimeout(r, 200));
     if (state.busy) return { error: 'Huyền đang bận xử lý việc khác, anh/chị chờ chút rồi nói lại nhé.' };
-    if (HDA.interceptQuestion && HDA.interceptQuestion(q)) return { text: 'Huyền đã mở đúng tab để làm việc này trên màn hình điện thoại.' };
+    if (!reviewRequest(q) && HDA.interceptQuestion && HDA.interceptQuestion(q)) return { text: 'Huyền đã mở đúng tab để làm việc này trên màn hình điện thoại.' };
     if (!state.history.length) msgs.innerHTML = '';
     let r = null;
     await withBusy(async () => { r = await runQuestion(q, { display: '⚙️ Huyền thực hiện: ' + q }); });
@@ -361,10 +441,10 @@
   async function send() {
     const q = $('#q').value.trim();
     if (!q || state.busy) return;
-    if (HDA.interceptQuestion && HDA.interceptQuestion(q)) { $('#q').value = ''; return; }   // 📨 Nhắc KH qua Zalo → tab riêng
+    if (!reviewRequest(q) && HDA.interceptQuestion && HDA.interceptQuestion(q)) { $('#q').value = ''; return; }   // 📨 Nhắc KH qua Zalo → tab riêng
     if (!state.history.length) msgs.innerHTML = '';
     $('#q').value = '';
-    if (window.HuyenPosterHost && HuyenPosterHost.isChatPosterRequest && HuyenPosterHost.isChatPosterRequest(q)) { await withBusy(() => runPoster(q)); return; }
+    if (!reviewRequest(q) && window.HuyenPosterHost && HuyenPosterHost.isChatPosterRequest && HuyenPosterHost.isChatPosterRequest(q)) { await withBusy(() => runPoster(q)); return; }
     await withBusy(() => runQuestion(q));
   }
   /** Huyền hỏi lại: hiện câu hỏi + nút chọn (nhân viên…). */
@@ -520,6 +600,7 @@
     if (v === 'lastmonth') { const a = new Date(now.getFullYear(), now.getMonth() - 1, 1), b = new Date(now.getFullYear(), now.getMonth(), 0); return 'trong kỳ tháng ' + (a.getMonth() + 1) + '/' + a.getFullYear() + ' (từ ' + vn(a) + ' đến ' + vn(b) + ')'; }
     if (v === 'thisweek') return 'trong tuần này (từ ' + vn(monday(now)) + ' đến ' + vn(now) + ')';
     if (v === 'lastweek') { const m = monday(now); m.setDate(m.getDate() - 7); const e = new Date(m); e.setDate(e.getDate() + 6); return 'trong tuần trước (từ ' + vn(m) + ' đến ' + vn(e) + ')'; }
+    if (v === 'yesterday') return 'hôm qua';
     if (v === 'today') return 'hôm nay (' + vn(now) + ')';
     const f = $('#tplFrom').value, t = $('#tplTo').value;
     const fd = s2 => s2 ? s2.split('-').reverse().join('/') : '…';

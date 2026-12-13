@@ -3,7 +3,7 @@
  * Chỉ làm những gì người dùng làm bằng tay: đăng nhập, mở module, bấm, nhập, lọc, đọc.
  * Không ghi/xóa dữ liệu Firebase. */
 (function () {
-  if (window.__HDA__ && window.__HDA__.v === 14) return;
+  if (window.__HDA__ && window.__HDA__.v === 15) return;
 
   const norm = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -98,6 +98,12 @@
         info.moduleLoaded = d.readyState !== 'loading' && (d.body.innerText || '').trim().length > 20;
         const pw = [...d.querySelectorAll('input[type=password]')].find(visible);
         info.moduleNeedsPassword = !!pw;
+        const heading=norm(info.module+' '+d.title+' '+(d.body.innerText||'').slice(0,320));
+        const report=k==='kpi'&&fr.id==='appFrame'&&/giao dich (khach hang|kh)/.test(heading);
+        info.reportLogin=report&&!!pw;
+        const reportText=norm(d.body.innerText);
+        info.reportSystem=report&&info.moduleLoaded&&!pw&&/he thong/.test(reportText);
+        info.reportReady=report&&info.moduleLoaded&&!pw&&/xem bao cao|loc theo nhan vien/.test(reportText);
       } catch (e) {}
     }
     return info;
@@ -692,5 +698,5 @@
     for (let i = 0; i < 100; i++) { await sleep(300); if (o.w.document.getElementById('saveKpiBtn').style.display !== 'none') break; }
     return { ok: true };
   }
-  window.__HDA__ = { v: 14, kpiApply, kpiReadAll, kpiMakeInfo, kpiNewDraft, kpiNewFill, kpiRead, kpiPdf, clickIn, readSel, autoConfirm, clickAll, moduleVar, waitFor, ordersEnsureStaff, probe, unlock, frameUnlock, openModule, read, click, fill, ordersData, ordersFilterStaff, ordersShowOnly };
+  window.__HDA__ = { v: 15, kpiApply, kpiReadAll, kpiMakeInfo, kpiNewDraft, kpiNewFill, kpiRead, kpiPdf, clickIn, readSel, autoConfirm, clickAll, moduleVar, waitFor, ordersEnsureStaff, probe, unlock, frameUnlock, openModule, read, click, fill, ordersData, ordersFilterStaff, ordersShowOnly };
 })();

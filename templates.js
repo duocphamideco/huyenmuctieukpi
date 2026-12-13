@@ -3,6 +3,11 @@
  * {TUAN} tuần · {EXCEL} câu "và xuất file Excel" khi tick. */
 'use strict';
 const HDA_TEMPLATES = [
+{"id": "bgdReview0", "skill": "kpi", "group": "🎙 Trợ lý Ban Giám đốc · Giao dịch KH", "title": "Rà soát từng lần giao dịch", "text": "Huyền ơi, xem báo cáo giao dịch khách hàng của {NV} {KY}. Chỉ rõ chỗ còn chung chung và gợi ý cách sửa.", "need": ["NV", "KY"]},
+{"id": "bgdReview1", "skill": "kpi", "group": "🎙 Trợ lý Ban Giám đốc · Giao dịch KH", "title": "Thời điểm nhân viên nhập báo cáo", "text": "Huyền ơi, {NV} đã nhập báo cáo giao dịch lúc mấy giờ {KY}? Phân biệt ngày giao dịch với giờ ghi nhận.", "need": ["NV", "KY"]},
+{"id": "bgdReview2", "skill": "kpi", "group": "🎙 Trợ lý Ban Giám đốc · Giao dịch KH", "title": "Góp ý trực tiếp trong cuộc họp", "text": "Huyền ơi, trong cuộc họp này, góp ý nhẹ nhàng báo cáo giao dịch của {NV} {KY}. Nêu sản phẩm, chính sách, ý kiến khách và việc cần hỗ trợ.", "need": ["NV", "KY"]},
+{"id": "bgdReview3", "skill": "kpi", "group": "🎙 Trợ lý Ban Giám đốc · Giao dịch KH", "title": "Kiểm tra buổi sáng", "text": "Huyền ơi, rà soát báo cáo giao dịch của {NV} theo giờ nhập từ 08:00 đến 12:00 {KY}.", "need": ["NV", "KY"]},
+{"id": "bgdReview4", "skill": "kpi", "group": "🎙 Trợ lý Ban Giám đốc · Giao dịch KH", "title": "Tổng hợp cho Ban Giám đốc", "text": "Huyền ơi, rà soát báo cáo giao dịch của tất cả nhân viên {KY}. Nêu những điểm cần làm rõ trước khi Ban Giám đốc hỗ trợ.", "need": ["KY"]},
   /* ---------- KẾ HOẠCH & BÁO CÁO TUẦN ---------- */
   { id: 'kh1', group: '📅 Kế hoạch & báo cáo tuần', skill: 'kpi', title: 'Xem báo cáo kế hoạch tuần của 1 NV', need: ['NV', 'TUAN'],
     text: 'Xem báo cáo kế hoạch {TUAN} của {NV}: mục tiêu tuần, danh sách công việc theo ngày (đã hoàn thành / chuyển tiếp / chưa làm), tỉ lệ hoàn thành, nội dung báo cáo cuối tuần và nhận xét của Ban Giám đốc. Mở màn hình Kế hoạch & Báo cáo cho tôi xem.{EXCEL}' },

@@ -25,7 +25,7 @@
     subtitle: 'Trợ lý IDECO · Trò chuyện trực tiếp',
     workletUrl: () => new URL('live-pcm.js', location.href).href,
     mountLauncher(btn) { const tpl = $('#tplBtn'); if (tpl && tpl.parentNode) tpl.parentNode.insertBefore(btn, tpl.nextSibling); else document.body.appendChild(btn); btn.style.cssText += ';margin-left:6px'; },
-    role: () => (window.HDA && HDA.persona ? HDA.persona() + '\n' : '') + ['VAI TRÒ: Huyền là NHÂN VIÊN trợ lý Ban giám đốc trong ứng dụng HUYỀN QUẢN LÝ KPI - KHÁCH HÀNG trên điện thoại — làm việc thật thay cho việc gõ chat: nghe việc → xác nhận ngắn → tự thao tác → báo cáo lại như đồng nghiệp.',
+    role: () => (typeof HDA !== "undefined" && HDA.persona ? HDA.persona() + '\n' : '') + ['VAI TRÒ: Huyền là NHÂN VIÊN trợ lý Ban giám đốc trong ứng dụng HUYỀN QUẢN LÝ KPI - KHÁCH HÀNG trên điện thoại — làm việc thật thay cho việc gõ chat: nghe việc → xác nhận ngắn → tự thao tác → báo cáo lại như đồng nghiệp.',
       'Việc thường gặp: khách hàng chưa đặt hàng (theo ngày hoặc cả kỳ, nhóm thuốc / không thuốc), đánh giá KPI tháng, doanh số, công nợ, hoạt động bán hàng, nhắc khách đặt hàng qua Zalo, tạo poster, gửi báo giá Zalo, xuất Excel/Word/PowerPoint.',
       'NHÂN VIÊN KINH DOANH hiện có: Nguyễn Hương (gọi "Hương", "cô Hương") và Nguyễn Thị Diệu Ái (gọi "Ái", "Diệu Ái", "chị Ái"). Nghe tên gần giống thì hiểu là một trong hai người này.',
       'CÁCH GIAO VIỆC cho ask_huyen: viết lại thành câu lệnh rõ, giữ NGUYÊN mốc ngày người dùng nói ("hôm qua", "hôm nay", "ngày 8/12") và tên NV. Ví dụ "khách của Hương hôm qua chưa ai đặt" → "Lọc khách hàng của Nguyễn Hương chưa đặt hàng hôm qua".',
@@ -36,7 +36,7 @@
       'Lệnh bắt đầu bằng "📋" là người dùng bấm MẪU LỆNH — xử lý như lời nói.',
       'KẾT QUẢ DANH SÁCH: đọc tổng số trước, rồi 3–5 mục đầu, hỏi "anh/chị muốn nghe tiếp, xuất Excel hay nhắc Zalo luôn ạ?".'].join('\n'),
     /* 2.6.0 — 📋 MẪU LỆNH kế bên 📎 Đính kèm: chọn tên NV ở trên, bấm mẫu để Huyền làm ngay hoặc đọc theo */
-    templateNames: () => (window.HDA && HDA._staff && HDA._staff.list && HDA._staff.list.length ? HDA._staff.list : ['Nguyễn Hương', 'Nguyễn Thị Diệu Ái']),
+    templateNames: () => (typeof HDA !== "undefined" && HDA._staff && HDA._staff.list && HDA._staff.list.length ? HDA._staff.list : ['Nguyễn Hương', 'Nguyễn Thị Diệu Ái']),
     templates: () => [
       { group: 'Họp & bàn thảo', text: 'Huyền tham gia cuộc họp này: lắng nghe, ghi lại kết luận và việc giao, góp ý khi cần', note: 'Huyền không chen ngang; được hỏi hoặc thấy điểm quan trọng mới góp ý' },
       { group: 'Họp & bàn thảo', text: 'Huyền có ý kiến gì về vấn đề vừa bàn?' },
@@ -62,13 +62,13 @@
       { group: 'Khách hàng & KPI', text: 'Nhắc khách hàng chưa đặt hàng của {NV} qua Zalo', note: 'Huyền chỉ lập danh sách chờ duyệt, chưa gửi' },
       { group: 'Khách hàng & KPI', text: 'Đánh giá KPI tháng này của {NV}' }
     ],
-    progress: () => (window.HuyenPosterHost && HuyenPosterHost.progressText && HuyenPosterHost.progressText()) || (window.HDA && HDA.lastStep) || '',
+    progress: () => (window.HuyenPosterHost && HuyenPosterHost.progressText && HuyenPosterHost.progressText()) || (typeof HDA !== "undefined" && HDA.lastStep) || '',
     toolDescription: 'Giao việc cho bộ não Huyền KPI trên điện thoại — lọc KH chưa đặt hàng, lập danh sách nhắc Zalo chờ duyệt, đánh giá KPI, doanh số, công nợ, tạo poster / gửi báo giá Zalo (tab Poster), xuất file… Trả về kết quả để Huyền báo cáo bằng lời.',
-    greeting: () => (window.HDA && HDA.isDirector && HDA.isDirector()) ? 'Chào chú Triết thật ngắn, ấm áp (một câu, xưng con) rồi hỏi hôm nay chú cần con hỗ trợ việc gì.' : 'Chào người dùng thật ngắn gọn, thân thiện (một câu, xưng Huyền) rồi hỏi hôm nay cần Huyền hỗ trợ việc gì.',
-    userName: () => (window.HDA && HDA.who) ? (HDA.isDirector() ? 'Chú Triết — Giám đốc IDECO' : (HDA.who().name || 'nhân viên IDECO')) : '',
-    addressRule: () => (window.HDA && HDA.addressRule) ? HDA.addressRule() : '',
+    greeting: () => (typeof HDA !== "undefined" && HDA.isDirector && HDA.isDirector()) ? 'Chào chú Triết thật ngắn, ấm áp (một câu, xưng con) rồi hỏi hôm nay chú cần con hỗ trợ việc gì.' : 'Chào người dùng thật ngắn gọn, thân thiện (một câu, xưng Huyền) rồi hỏi hôm nay cần Huyền hỗ trợ việc gì.',
+    userName: () => (typeof HDA !== "undefined" && HDA.who) ? (HDA.isDirector() ? 'Chú Triết — Giám đốc IDECO' : (HDA.who().name || 'nhân viên IDECO')) : '',
+    addressRule: () => (typeof HDA !== "undefined" && HDA.addressRule) ? HDA.addressRule() : '',
     isAdmin: () => false,
-    ask: q => (window.HuyenPosterHost && (HuyenPosterHost.busy() || HuyenPosterHost.isPosterRequest(q))) ? HuyenPosterHost.voiceAsk(q) : HDA.voiceAsk(q), // poster / báo giá Zalo → Huyền Poster
+    ask: q => HuyenReview.wants(q) ? HDA.voiceAsk(q) : (window.HuyenPosterHost && (HuyenPosterHost.busy() || HuyenPosterHost.isPosterRequest(q))) ? HuyenPosterHost.voiceAsk(q) : HDA.voiceAsk(q), // poster / báo giá Zalo → Huyền Poster
     note: (role, text) => { try { HDA.voiceNote && HDA.voiceNote(role, text); } catch (_) {} },
     openChat: () => { const t = document.querySelector('[data-view="chat"]'); if (t) t.click(); },
     pickFiles(done) {
@@ -95,7 +95,7 @@
   function mountWho() {
     const body = $('#settingsBody'); if (!body || $('#hlWho')) return;
     const c = document.createElement('div'); c.className = 'card'; c.id = 'hlWho';
-    const w = (window.HDA && HDA.who) ? HDA.who() : { who: 'triet', name: '' };
+    const w = (typeof HDA !== "undefined" && HDA.who) ? HDA.who() : { who: 'staff', name: '' };
     c.innerHTML = '<h3>👤 Người dùng máy này</h3><p class="muted">Huyền là trợ lý cấp cao của Giám đốc. Máy của Chú Triết: Huyền gọi "chú", xưng "con". Máy nhân viên: Huyền gọi "anh/chị", xưng "Huyền".</p>' +
       '<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="radio" name="hlwho" value="triet"' + (w.who === 'triet' ? ' checked' : '') + '> Chú Triết — Giám đốc</label>' +
       '<label style="display:flex;gap:8px;align-items:center;margin:6px 0"><input type="radio" name="hlwho" value="staff"' + (w.who === 'staff' ? ' checked' : '') + '> Nhân viên — tên: <input data-who="name" type="text" placeholder="VD: Hương" style="flex:1;min-width:0" value="' + String(w.name || '').replace(/"/g, '&quot;') + '"></label>' +

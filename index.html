@@ -78,7 +78,7 @@
     <label class="lbl" data-need="NV">Nhân viên <span class="muted">(để trống = tất cả NV; gõ gần đúng cũng được)</span><input id="tplNV" list="tplNVList" placeholder="vd: Lan, Hùng…"></label>
     <label class="lbl" data-need="KH">Khách hàng <span class="muted">(gõ gần đúng: nt minh chau…)</span><input id="tplKH" list="tplKHList" placeholder="Tên khách hàng"></label>
     <label class="lbl" data-need="KY">Kỳ
-      <select id="tplKY"><option value="thismonth">Tháng này</option><option value="lastmonth">Tháng trước</option><option value="thisweek">Tuần này</option><option value="lastweek">Tuần trước</option><option value="today">Hôm nay</option><option value="custom">Tùy chọn ngày…</option></select></label>
+      <select id="tplKY"><option value="thismonth">Tháng này</option><option value="lastmonth">Tháng trước</option><option value="thisweek">Tuần này</option><option value="lastweek">Tuần trước</option><option value="today">Hôm nay</option><option value="yesterday">Hôm qua</option><option value="custom">Tùy chọn ngày…</option></select></label>
     <div class="row" id="tplRange" hidden><input id="tplFrom" type="date"><input id="tplTo" type="date"></div>
     <label class="lbl" data-need="TUAN">Tuần
       <select id="tplTUAN"><option value="thisweek">Tuần này</option><option value="lastweek">Tuần trước</option><option value="pick">Chọn ngày trong tuần…</option></select></label>
@@ -202,6 +202,7 @@
 <script src="shim.js"></script>
 <script src="xlsx.full.min.js"></script>
 <script src="config.js"></script>
+<script src="review.js"></script>
 <script src="templates.js"></script>
 <script src="core.js"></script>
 <script src="agent.js"></script>

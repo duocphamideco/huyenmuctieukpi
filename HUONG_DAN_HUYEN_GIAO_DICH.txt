@@ -1,0 +1,47 @@
+HUYỀN LIVE • TRỢ LÝ BAN GIÁM ĐỐC
+Bản 13/12/2026 | Chat thường và cuộc họp
+
+CÀI ĐẶT
+
+1. Huyền KPI Mobile 1.0.33
+Giải nén HUYENKPI_MOBILE_1.0.33.zip. Cập nhật toàn bộ nội dung bên trong thư mục huyenkpi lên đúng đường dẫn https://duocphamideco.github.io/huyenkpi/ để index.html nằm ngay tại đó. Không tạo thêm một tầng huyenkpi. Giữ nguyên cấu hình và sao lưu bản cũ trước khi cập nhật.
+Mở Huyền KPI, đăng nhập bằng tài khoản được phép xem báo cáo. Để dùng chung với hai bản web bên dưới, chỉ chọn “Ghi nhớ đăng nhập” trên máy riêng và dùng cùng trình duyệt, cùng hồ sơ. Khi trình duyệt tách vùng lưu trữ của ứng dụng cài riêng, hãy mở cả hai bằng tab web.
+Trong Cài đặt → Người dùng máy này, chọn Chú Triết trên máy của Giám đốc. Trên máy chưa chọn, Huyền xưng Huyền. Việc chọn cách xưng hô không xác thực danh tính hay cấp quyền.
+
+2. Huyền Mobile 2.87.0
+Giải nén HUYEN_MOBILE_2.87.0.zip rồi cập nhật nội dung lên https://duocphamideco.github.io/huyenchatbot/ như bản cũ. Tên đăng nhập có chữ Triết sẽ dùng cách xưng con – gọi chú. Mở lại tab sau khi cập nhật để nhận phiên bản mới. Bấm gợi ý cạnh ô chat hoặc mở bảng mẫu trong Live.
+
+3. File Tổng HUYEN_LIVE_V20_7.html
+Dùng bản này thay cho bản Tổng cũ ở vị trí đang lưu trên https://duocphamideco.github.io/ và giữ tên đích mà trang hiện có đang gọi. Không mở file trực tiếp bằng file:// để tra cứu. Bản Tổng và Huyền Mobile dùng chung Huyền KPI trên cùng tên miền. Nếu chạy khác tên miền, hãy dùng Huyền KPI hoặc IDECO Suite để tra cứu. Trong chatbot có nút “Giao dịch KH” để soạn câu hỏi trước khi gửi.
+
+4. IDECO Suite 1.5.2 trên Windows
+Giải nén IDECO_SUITE_1.5.2_CAI_DAT.zip. Dùng CAI_DAT_CAP_NHAT_IDECO_SUITE.bat như bản trước rồi tải lại tiện ích tại chrome://extensions. Mở Huyền Quản lý KPI – Khách hàng, đăng nhập, kiểm tra Người dùng máy này. Bản này sử dụng dashboard đã cấu hình và có thể dùng độc lập với hai ứng dụng di động. Mục Marketing / Poster giữ nguyên.
+Trong gói gốc, tên ngoài là 1.4.7 nhưng manifest là 1.5.1. Thư mục CAP_NHAT_FILE_TONG chứa bản cũ đi kèm để tương thích. Dùng file Tổng V20.7 ở ngoài khi cập nhật chatbot web.
+
+TRA CỨU LẦN ĐẦU
+
+Chọn Mẫu lệnh → Trợ lý Ban Giám đốc · Giao dịch KH. Chọn tên và kỳ, hoặc nhập trực tiếp. Trong cuộc họp, bật chế độ họp rồi gọi “Huyền ơi” trước câu hỏi. Nếu cần bảo mật chi tiết, xem riêng trong chat.
+Huyền kiểm tra đăng nhập, mở AI-AGENT Mục tiêu KPI → Báo cáo giao dịch khách hàng và kiểm tra quyền vào phần Hệ thống. Khi gặp khóa, điền mật khẩu hợp lệ trong hộp bảo mật. Không đọc mật khẩu, không gửi qua chat. Mật khẩu được nhập trong hộp mới chỉ giữ trong bộ nhớ trang để tự điền lại khi cần. Tải lại hoặc đóng trang để xóa. Tránh lưu trên máy chung. Nếu không mở được, kiểm tra đúng đường dẫn, phiên đăng nhập và quyền xem module. Huyền không tự thử danh sách mật khẩu trong luồng tra cứu mới.
+Sau khi mở được module, Huyền đọc nguồn customers mà dashboard đang dùng, gồm reportHistory và bản hiện tại, rồi lọc trong ứng dụng. Lượt đọc có thể chậm khi mạng yếu hoặc danh sách lớn. Không tự thay đổi bộ lọc đang hiển thị trên dashboard.
+Kết quả hiện trong lịch sử chat của ứng dụng. Khi dùng Live, dịch vụ giọng nói nhận thông tin để trả lời. Chỉ sử dụng trên thiết bị và với người tham dự được phép tiếp cận dữ liệu.
+
+NĂM CÂU HỎI MẪU
+
+• Huyền ơi, xem báo cáo giao dịch khách hàng của Nguyễn Hương hôm qua. Chỗ nào còn chung chung, con góp ý giúp chú.
+• Huyền ơi, Diệu Ái đã nhập báo cáo giao dịch lúc mấy giờ hôm nay?
+• Huyền ơi, rà soát báo cáo giao dịch của Nguyễn Hương theo giờ nhập từ 08:00 đến 11:30 ngày 12/12/2026.
+• Huyền ơi, trong cuộc họp này, góp ý báo cáo giao dịch của Diệu Ái từ 01/12/2026 đến 12/12/2026. Khách phản hồi thế nào?
+• Huyền ơi, rà soát báo cáo giao dịch của tất cả nhân viên tuần trước. Ban Giám đốc cần làm rõ điều gì?
+
+CÁCH ĐỌC KẾT QUẢ
+
+Mặc định lọc ngày giao dịch. Với câu “đã nhập”, “theo giờ nhập” hoặc khoảng giờ, lọc thời điểm ghi nhận theo giờ Việt Nam. Tuần tính từ thứ Hai. Nên ghi đủ ngày/tháng/năm cho kỳ qua năm. Khoảng giờ áp dụng cho từng ngày. Mốc ghi nhận dựa trên recordedAt hoặc firstReportedAt khi chỉ có bản hiện tại. Không lấy giờ cập nhật hồ sơ làm giờ giao dịch. Mốc thiếu không được suy đoán. Lịch sử thiếu tên người khai không được gán cho nhân viên hiện tại.
+Huyền dùng dấu hiệu từ khóa để sàng lọc nhanh. Tên sản phẩm lạ, viết tắt, câu phủ định và cách ghi ngày khác chuẩn có thể khiến nhận định chưa chính xác. Kiểm tra câu trích trước khi góp ý. Không dùng số lượt bị gắn cờ để kết luận năng lực hoặc kỷ luật. Gợi ý chỉ là bản nháp trong chat, không tự gửi hoặc sửa hồ sơ.
+
+Ví dụ giả định
+Nhân viên ghi “Đã chào hàng, khách hẹn lại”.
+Huyền có thể nói “Dạ chú, con thấy bạn có ghi khách hẹn lại, nhưng chưa rõ vì sao khách muốn chờ. Mình cần biết sản phẩm và mức ưu đãi đã trao đổi thì mới xem nên hỗ trợ giá hay tài liệu ạ.”
+Góp ý cho nhân viên “Chị Hương ơi, chị cho Huyền biết mình đã giới thiệu sản phẩm nào, điều kiện ưu đãi ra sao và khách còn băn khoăn điều gì nhé. Chị dự định liên hệ lại ngày nào, có cần Ban Giám đốc hỗ trợ gì không ạ?”
+
+KIỂM TRA SAU CẬP NHẬT
+Chọn một giao dịch đã biết và đối chiếu tên nhân viên, ngày giao dịch, giờ ghi nhận với dashboard. Thử một kỳ không có dữ liệu. Kiểm tra xưng hô trong chat và gọi Live trước khi dùng trong cuộc họp thật. Bản bàn giao đã kiểm tra cú pháp và luồng mô phỏng, chưa xác minh trực tiếp trên hệ thống công ty.
