@@ -136,7 +136,11 @@
   }
 
   /** Mở khóa ô mật khẩu bên trong module (vd. app Báo cáo giao dịch KH có màn đăng nhập riêng). */
-  async function frameUnlock(passwords) {
+  async function frameUnlock(passwords,reportOnly) {
+    if(reportOnly){
+      const fr0=activeFrame();
+      if(!location.href.startsWith('https://duocphamideco.github.io/dashboadmuctieukehoach/')||!fr0||fr0.id!=='appFrame'||!probe().reportLogin)return {ok:false};
+    }
     const fr = activeFrame(); if (!fr) return { ok: true, none: true };
     const d = fr.contentDocument;
     const list = (passwords || []).filter(Boolean);

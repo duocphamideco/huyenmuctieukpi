@@ -82,7 +82,7 @@
       const tries = [];
       try { const c = JSON.parse(lsGet(LS_CFG, '{}')) || {}; if (c.login) tries.push(c.login); } catch (_) {}
       try { if (window.HDA && HDA.settings && HDA.settings.appPassword) tries.push(HDA.settings.appPassword); } catch (_) {}
-      tries.push('congtyideco@2026', 'congtyideco2026');
+      tries.push('congtyideco@2026');
       for (const pw of tries.filter((v, i, x) => v && x.indexOf(v) === i)) {
         inp.value = pw; if (rem) rem.checked = true; go.click();
         for (let i = 0; i < 25 && a.state().locked; i++) await sleep(200);

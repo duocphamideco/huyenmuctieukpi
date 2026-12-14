@@ -17,7 +17,7 @@
   const DEF = (typeof HDA_DEFAULT_SETTINGS !== 'undefined' && HDA_DEFAULT_SETTINGS.quote) || {};
   function cfg() { let c = {}; try { c = JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch (e) {} return Object.assign({}, DEF, c); }
   function saveCfg(patch) { const c = Object.assign(cfg(), patch); try { localStorage.setItem(LS, JSON.stringify(c)); } catch (e) {} return c; }
-  const passList = () => [...new Set(String(cfg().passwords || '').split(/[\n,]+/).map(x => x.trim()).filter(Boolean).concat(['congtyideco@2026', 'congtyideco2026']))];
+  const passList = () => [...new Set(String(cfg().passwords || '').split(/[\n,]+/).map(x => x.trim()).filter(Boolean).concat(['congtyideco@2026']))];
 
   const st = { frame: null, ready: null, products: [], selected: new Set(), tier: 12, customers: [], cust: null, file: null, cat: '', q: '', kq: '', busy: false };
 

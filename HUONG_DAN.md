@@ -51,7 +51,7 @@ Biểu tượng logo IDECO xuất hiện trên màn hình chính, mở ra toàn 
 - **📤 Gửi Zalo**: bảng chia sẻ của máy hiện ra → chọn **Zalo** → chọn khách → Gửi. Lời nhắn đã chép sẵn, nếu Zalo không tự điền thì giữ ô chat → Dán.
 - **💬 Mở chat Zalo khách**: mở thẳng cuộc trò chuyện Zalo theo SĐT của khách.
 - **🌐 Website**: mở nguyên trang bảng báo giá để chọn sản phẩm như trên máy tính, bấm **✓ Xong** để mang danh sách đã chọn về.
-- File Excel do chính nút "Xuất báo giá Excel" của website tạo (đúng mẫu, đúng giá, như HUYỀN MARKETING 2). Mật khẩu Cài đặt 2 của website: `congtyideco@2026`, tự thử thêm `congtyideco2026`.
+- File Excel do chính nút "Xuất báo giá Excel" của website tạo (đúng mẫu, đúng giá, như HUYỀN MARKETING 2). Mật khẩu Cài đặt 2 của website: `congtyideco@2026`.
 - Hỏi trong Chat cũng được: *"Gửi báo giá UVS Oral Gel, Garcinar từ 12 hộp cho khách hàng KH001 qua Zalo, tin nhắn: …"* → Huyền tạo file và hiện nút **📤 Gửi Zalo** ngay trong chat (điện thoại không cho ứng dụng tự bấm gửi trong Zalo, anh/chị bấm 1 lần để gửi).
 - Chat còn là **chatbot đa năng**: hỏi kiến thức thuốc, soạn tin nhắn, dịch, tính toán… Huyền trả lời luôn, không cần mở website.
 

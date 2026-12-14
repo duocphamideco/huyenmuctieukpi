@@ -114,12 +114,12 @@ Object.assign(HDA_DATASETS, {
 });
 
 /** Mật khẩu đăng nhập dashboard LUÔN được thử (kể cả khi Cài đặt dùng chung chưa có). */
-const HDA_BUILTIN_PASS = ['congtyideco@2026', 'congtyideco2026'];
+const HDA_BUILTIN_PASS = ['congtyideco@2026'];
 
 /** Mật khẩu riêng của từng module (đọc từ Firebase của chính module đó khi module hiện màn hình đăng nhập). */
 const HDA_MODULE_PASS = {
-  'apps/KE_HOACH.html': { db: 'kehoach', path: 'settings/appPassword', defaults: ['ideco2026', 'congtyideco2026', 'congtyideco@2026'] },
-  'apps/BAO_CAO_GIAO_DICH_KH.html': { db: 'chamsockh', path: 'settings/password', defaults: ['ideco2026', 'congtyideco2026', 'congtyideco@2026'] }
+  'apps/KE_HOACH.html': { db: 'kehoach', path: 'settings/appPassword', defaults: ['ideco2026', 'congtyideco@2026'] },
+  'apps/BAO_CAO_GIAO_DICH_KH.html': { db: 'chamsockh', path: 'settings/password', defaults: ['ideco2026', 'congtyideco@2026'] }
 };
 
 /** Khi mở module, Huyền tự bấm các nút nạp / tính số liệu này (không bao giờ bấm Xóa / Tải lên). */
@@ -151,12 +151,12 @@ const HDA_DEFAULT_SETTINGS = {
   skills: [
     {
       id: 'bh', name: 'AI-AGENT HOẠT ĐỘNG BH', url: 'https://duocphamideco.github.io/dashboard-ideco/',
-      passwords: 'congtyideco@2026, congtyideco2026', adminPassword: '', workingStaff: '', enabled: true,
+      passwords: 'congtyideco@2026', adminPassword: '', workingStaff: '', enabled: true,
       guide: 'Hỏi về khách hàng, NV phụ trách, KH đã/chưa đặt hàng trong kỳ hoặc hôm nay, xuất Excel danh sách.'
     },
     {
       id: 'kpi', name: 'AI-AGENT MỤC TIÊU KPI', url: 'https://duocphamideco.github.io/dashboadmuctieukehoach/',
-      passwords: 'congtyideco@2026, congtyideco2026', adminPassword: '', directorPassword: '', enabled: true,
+      passwords: 'congtyideco@2026', adminPassword: '', directorPassword: '', enabled: true,
       guide: 'Hỏi về báo cáo giao dịch khách hàng (ai đã khai báo hôm nay), KPI, mục tiêu, kế hoạch tuần/tháng.'
     }
   ],
@@ -172,7 +172,7 @@ const HDA_DEFAULT_SETTINGS = {
   extraGuide: '',
   quote: {                               // 💰 Gửi báo giá (lấy từ HUYỀN MARKETING 2)
     url: 'https://duocphamideco.github.io/bangbaogia/',
-    passwords: 'congtyideco@2026, congtyideco2026',   // mật khẩu "Cài đặt 2" của website báo giá
+    passwords: 'congtyideco@2026',   // mật khẩu "Cài đặt 2" của website báo giá
     custDb: 'https://thauam1-8ad89-default-rtdb.firebaseio.com',
     custPath: 'TAOANH_CONTROL/mktAgentCustomers',
     tpl: 'Kính gửi {lienhe} – {ten},\nIDECO xin gửi {xungho} báo giá thuốc mới nhất. Cần tư vấn thêm, {xungho} nhắn lại giúp IDECO nhé. Cảm ơn {xungho} đã luôn đồng hành cùng IDECO!'
