@@ -201,6 +201,7 @@
       if (s0.locked) { host.open(); return { error: 'Huyền Poster đang khoá. Anh mở tab 🖼 Poster, nhập mật khẩu Huyền Poster một lần rồi nói lại.' }; }
       const n0 = ag.logCount(), p = ag.pending();
       if (p) { const v = matchAnswer(q, p.options); if (v == null) return { ask: p.q, options: p.options.map(o => o.label) }; ag.answer(v); return waitResult(ag, n0, p.q); }
+      if(ag.voiceDraft){const result=ag.voiceDraft(q);if(result)return result;return waitResult(ag,n0,null);}
       if (s0.running) return { error: 'Huyền Poster đang làm dở việc trước. Anh chờ xong rồi nói tiếp nhé.' };
       ag.run(q); return waitResult(ag, n0, null);
     },
@@ -230,11 +231,20 @@
     /* 1.0.26 — tiến độ đang làm (để HUYỀN LIVE nói "anh chờ Huyền xíu, Huyền đang …") */
     progressText() { try { const a = lastAgent; if (!a || !a.state().running) return ''; const t = String(a.logText(Math.max(0, a.logCount() - 1)) || '').trim().split('\n').pop(); return t.slice(-140); } catch (_) { return ''; } },
     busy() { try { const a = frame && frame.contentWindow && frame.contentWindow.__IDECO_MKT_AGENT; return !!(a && (a.pending() || a.state().running)); } catch (_) { return false; } },
-    isPosterRequest(q) { if (host.sendChosenRequest(q)) return true; const f = fold(q); const posterWords = /poster|ke toa|packshot|nhom thuoc|khong phai thuoc|khach (hang )?moi|(da|dang) chon|duyet (va )?dang|dang poster|anh tu do|bao gia/.test(f); if (!posterWords && /kpi|doanh so|doanh thu|chua dat hang|cong no|danh gia|hoat dong ban hang|nhan vien|cham soc khach/.test(f)) return false; return document.body.classList.contains('show-poster') || /poster|ke toa|packshot|nhom thuoc|khong phai thuoc|khach (hang )?moi|(da|dang) chon|duyet (va )?dang|dang poster|anh tu do/.test(f); }
+    isPosterRequest(q) { if (host.sendChosenRequest(q)) return true; const f = fold(q); const posterWords = /poster|ke toa|packshot|nhom thuoc|khong phai thuoc|khach (hang )?moi|(da|dang) chon|duyet (va )?dang|dang poster|anh tu do|bao gia/.test(f); if (!posterWords && /kpi|doanh so|doanh thu|chua dat hang|cong no|danh gia|hoat dong ban hang|nhan vien|cham soc khach/.test(f)) return false; return document.body.classList.contains('show-poster') || /bao gia|ban nhap/.test(f) || /poster|ke toa|packshot|nhom thuoc|khong phai thuoc|khach (hang )?moi|(da|dang) chon|duyet (va )?dang|dang poster|anh tu do/.test(f); }
   };
   const YES = /^(co|vang|da|u|uh|ok|oke|dong y|duoc|chac chan|xac nhan|gui|gui di|gui ngay|gui luon|duyet|dang|dang luon|lam|lam tiep|tiep|tiep tuc|chon|chot)\b|dong y|xac nhan|gui ngay|gui luon|duyet( va)? dang|dang luon/;
   const NO = /\b(huy|khong|thoi|dung|bo qua|stop|chua|de sau|khoan)\b/;
   function matchAnswer(q, opts) {
+    var intent=fold(q).replace(/[.!?]+$/,'');
+    if(/xong chua|den dau|tien do|bao lau|nhu the nao|noi lai|nhac lai|gi vay|duoc chua/.test(intent)||/\?$/.test(String(q).trim()))return null;
+    var again=opts.find(o=>o.value==='again');
+    var publish=opts.find(o=>o.value==='pub');
+    var reject=opts.find(o=>/^(no|stop|cancel|skip)$/.test(o.value));
+    if(/\b(khong|chua|khoan|huy|dung gui|dung dang|bo qua|stop)\b/.test(intent))return reject?reject.value:null;
+    if(again&&/tao lai|lam lai|ve lai/.test(intent))return again.value;
+    if(publish)return /^(duyet( va dang)?|dong y|dang( luon| di| len quan tri)?|xac nhan dang)$/.test(intent)?publish.value:null;
+    if(opts.some(o=>o.value==='go'&&/gui ngay/.test(fold(o.label))))return /^(xac nhan |dong y )?(gui|goi)( di| ngay| luon)?$/.test(intent)?'go':null;
     const f = fold(q); let best = null, bs = 0;
     opts.forEach(o => { const lf = fold(o.label).replace(/[^a-z0-9 ]+/g, ' ').trim(); if (!lf) return; if (f.includes(lf)) { if (lf.length * 10 > bs) { best = o; bs = lf.length * 10; } return; } const lt = lf.split(' ').filter(t => t.length >= 3), hit = lt.filter(t => f.includes(t)).length; if (lt.length && hit / lt.length >= 0.6 && hit > bs) { best = o; bs = hit; } });
     if (best) return best.value;
@@ -251,8 +261,8 @@
       if (signal && signal.aborted) return { text: tail(ag.logText(n0), 1500) + '\n(Đã dừng theo dõi trong Chat — Huyền Poster vẫn chạy tiếp ở tab 🖼 Poster.)' };
       if (onProgress) { const cur = tail(ag.logText(n0), 1200); if (cur && cur !== shown) { shown = cur; try { onProgress(cur); } catch (_) {} } }
       const p = ag.pending();
-      if (p && p.q !== prevQ) { const before = ag.logText(n0).replace(p.q, '').trim(); return { ask: (before ? 'Tiến độ: ' + tail(before, 900) + '\n\n' : '') + p.q, options: p.options.map(o => o.label), thumbs: p.thumbs || [], kind: p.kind || '' }; }
-      if (!p && !ag.state().running) return { text: ag.logText(n0) || 'Huyền Poster đã làm xong.' };
+      if (p) { const before = ag.logText(n0).replace(p.q, '').trim(); return { ask: (before ? 'Tiến độ: ' + tail(before, 900) + '\n\n' : '') + p.q, options: p.options.map(o => o.label), thumbs: p.thumbs || [], kind: p.kind || '' }; }
+      if (!p && !ag.state().running) return { text: tail(ag.logText(n0),onProgress?12000:1800) || 'Chưa có kết quả để xác nhận.' };
       await sleep(600);
     }
     return { text: tail(ag.logText(n0), 3000) + '\n(Việc vẫn đang chạy — xem tiếp ở tab 🖼 Poster.)' };

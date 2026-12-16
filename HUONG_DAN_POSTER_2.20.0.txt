@@ -1,0 +1,14 @@
+﻿HUYỀN KPI WEB 1.0.39 — Sao lưu bản web cũ. Cập nhật nội dung thư mục huyenkpi lên đúng đường dẫn web đang sử dụng, giữ cấu hình riêng của máy chủ. Đóng rồi mở lại ứng dụng khi có mạng. Các tệp thay đổi gồm poster_agent.js, poster-tab.js, live.js, huyen-live-core.js và sw.js. Kiểm tra phiên bản Huyền Marketing 2.20.0.
+
+HUYỀN POSTER MARKETING 2.20.0 | 16/12/2026
+
+1. Mở danh sách sản phẩm, chọn Tạo poster rồi tích 1–6 sản phẩm. Mỗi sản phẩm tạo một poster. Nếu muốn dùng lại sản phẩm đã có poster, bật Cho tạo lại poster đã có.
+2. Nhập Yêu cầu bổ sung ngay dưới danh sách. Có thể nhập CK lượt này hoặc ghi trong yêu cầu. CK riêng theo tên được ưu tiên, sau đó đến CK chung viết trong yêu cầu, sau cùng là ô CK lượt này. Để trống để dùng dữ liệu gốc.
+   Ví dụ
+   Nền trắng, điểm nhấn đỏ, khổ 9:16, CK 25%
+   CANCETIL PLUS CK 20%; Redlip 145 CK 12,5%; nền trắng
+   Dùng đúng tên hoặc mã, tách mức riêng bằng dấu chấm phẩy. Xem mức dự kiến dưới ô nhập.
+3. Bấm Tạo poster để chạy hoặc Qua chat để bổ sung. Giữ nguyên dòng đầu của bản nháp. Bấm ➤ để thực hiện. Chọn chế độ trước khi mở bảng. Duyệt rồi đăng tự tạo ảnh xong mới chờ duyệt. Tự động 100% tạo và đăng. Chỉ tạo không đăng. Kiểm tra mức CK trong nhật ký. CK chỉ áp dụng cho lượt tạo, không sửa dữ liệu gốc.
+4. Để gửi báo giá, chọn mục Làm báo giá, chọn sản phẩm, bấm Tiếp và chọn khách. Hoặc mở danh sách khách, chọn loại nội dung cần gửi và tích khách. Bấm Soạn tin Zalo hoặc Qua chat. Kiểm tra tên và SĐT, sửa lời nhắn dưới dòng đầu, bấm ➤ để gửi hoặc hẹn theo giờ đã chọn. Enter xuống dòng trong bản nháp. Chọn Hủy nháp để bỏ. Muốn đổi người nhận hãy mở lại danh sách và chuyển qua chat lần nữa. Trên di động hãy hoàn tất thao tác chia sẻ trong Zalo khi ứng dụng yêu cầu.
+5. Bấm LIVE, cho phép micro và bắt đầu trò chuyện. Ví dụ “Huyền ơi, tạo poster CANCETIL PLUS” hoặc sau khi tích sản phẩm “Tạo poster đã chọn, nền trắng”. Không yêu cầu CK thì dùng mức mặc định từng dòng. Chế độ Duyệt có thể nói “Duyệt và đăng”, “Tạo lại”, “Không đăng”. Nếu đang có bản nháp, nói “Bổ sung: nền đỏ” hoặc “Hủy nháp”. Muốn gửi báo giá, chọn đúng nội dung và khách, qua chat, kiểm tra người nhận rồi nói “Gửi bản nháp”. Thao tác thực tế cần mạng, quyền truy cập dịch vụ, cấu hình LIVE, tạo ảnh và Zalo như bản gốc. Khi thiếu ảnh, trùng tên hay lỗi dịch vụ, xem nhật ký và lựa chọn trong khung Poster.
+6. Bản nháp chỉ tồn tại trong phiên đang mở. Các nút Gửi ngay và Lưu hẹn riêng của chiến dịch Excel vẫn giữ chức năng cũ.
