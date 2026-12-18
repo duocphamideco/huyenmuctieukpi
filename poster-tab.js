@@ -1,3 +1,81 @@
+/* IDECO KIE PROXY 1.0 (18/12/2026)
+   Kie.ai chặn lệnh gọi AI từ trình duyệt ngoài kie.ai ("403 Invalid CORS request").
+   Đoạn này chuyển mọi lệnh tới https://api.kie.ai và https://kieai.redpandaai.co sang Cloudflare Worker
+   (kie-proxy.idecocorp2015.workers.dev). Ứng dụng vẫn gửi API key như cũ; Worker chỉ chuyển tiếp.
+   Chạy được trong: trang web, iframe srcdoc, content script, service worker extension.
+   Đổi Worker: localStorage.setItem('ideco_kie_proxy','https://....workers.dev')
+   Tắt khi Kie mở lại: localStorage.setItem('ideco_kie_proxy','off') */
+(function (G, P0) {
+  function install(w, P) {
+    if (!w || w.__idecoKieProxy) return;
+    try { var s = w.localStorage && w.localStorage.getItem('ideco_kie_proxy'); if (s) P = s; } catch (e) {}
+    if (P === 'off') { w.__idecoKieProxy = 'off'; return; }
+    P = String(P).replace(/\/+$/, '');
+    w.__idecoKieProxy = P;
+    function map(u) {
+      u = String(u || '');
+      if (/^https:\/\/api\.kie\.ai(\/|$)/i.test(u)) return u.replace(/^https:\/\/api\.kie\.ai/i, P);
+      if (/^https:\/\/kieai\.redpandaai\.co(\/|$)/i.test(u)) return u.replace(/^https:\/\/kieai\.redpandaai\.co/i, P + '/_upload');
+      return null;
+    }
+    var of = w.fetch;
+    if (typeof of === 'function') {
+      var bf = of.bind(w);
+      var nf = function (i, o) {
+        var u = typeof i === 'string' ? i : (i && typeof i.url === 'string') ? i.url : String(i);
+        var m = map(u);
+        if (!m) return bf(i, o);
+        if (typeof i === 'string' || (w.URL && i instanceof w.URL)) return bf(m, o);
+        return bf(new w.Request(m, i), o);
+      };
+      try { nf.__idecoKieProxy = true; w.fetch = nf; } catch (e) {}
+    }
+    var X = w.XMLHttpRequest;
+    if (X && X.prototype && X.prototype.open) {
+      var xo = X.prototype.open;
+      X.prototype.open = function (meth, url) {
+        var a = Array.prototype.slice.call(arguments), m = map(url);
+        if (m) a[1] = m;
+        return xo.apply(this, a);
+      };
+    }
+    var IF = w.HTMLIFrameElement;
+    if (IF && w.Element) {
+      var SRC = '<script>(' + install.toString() + ')(window,' + JSON.stringify(P) + ');<\/script>';
+      var inject = function (v) {
+        v = String(v == null ? '' : v);
+        if (!v || v.indexOf('__idecoKieProxy') >= 0) return v;
+        var m = /<head[^>]*>/i.exec(v) || /<html[^>]*>/i.exec(v);
+        if (m) { var k = m.index + m[0].length; return v.slice(0, k) + SRC + v.slice(k); }
+        var d = /<!doctype[^>]*>/i.exec(v);
+        if (d) { var j = d.index + d[0].length; return v.slice(0, j) + SRC + v.slice(j); }
+        return SRC + v;
+      };
+      try {
+        var desc = Object.getOwnPropertyDescriptor(IF.prototype, 'srcdoc');
+        if (desc && desc.set) Object.defineProperty(IF.prototype, 'srcdoc', {
+          configurable: true, enumerable: desc.enumerable, get: desc.get,
+          set: function (v) { return desc.set.call(this, inject(v)); }
+        });
+      } catch (e) {}
+      try {
+        var sa = w.Element.prototype.setAttribute;
+        w.Element.prototype.setAttribute = function (n, v) {
+          if (this instanceof IF && String(n).toLowerCase() === 'srcdoc') v = inject(v);
+          return sa.call(this, n, v);
+        };
+      } catch (e) {}
+      try {
+        w.document.addEventListener('load', function (e) {
+          var t = e.target;
+          if (t instanceof IF) { try { install(t.contentWindow, P); } catch (_) {} }
+        }, true);
+      } catch (e) {}
+    }
+  }
+  install(G, P0);
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : this), 'https://kie-proxy.idecocorp2015.workers.dev');
+
 /* ======================================================================
  * 🖼 TAB POSTER trong HUYỀN KPI MOBILE (1.0.26 — tự chọn ảnh → tự tạo prompt + ảnh, gửi nhanh poster đã chọn; 1.0.25 — gõ lệnh poster ở Chat là tự tạo, tự đăng nhập Huyền Poster) — gộp HUYỀN POSTER MARKETING vào điện thoại
  *  - Mở trang Báo giá & Poster (duocphamideco.github.io/baogia-poster — cùng tên miền) ngay trong ứng dụng,
@@ -201,7 +279,6 @@
       if (s0.locked) { host.open(); return { error: 'Huyền Poster đang khoá. Anh mở tab 🖼 Poster, nhập mật khẩu Huyền Poster một lần rồi nói lại.' }; }
       const n0 = ag.logCount(), p = ag.pending();
       if (p) { const v = matchAnswer(q, p.options); if (v == null) return { ask: p.q, options: p.options.map(o => o.label) }; ag.answer(v); return waitResult(ag, n0, p.q); }
-      if(ag.voiceDraft){const result=ag.voiceDraft(q);if(result)return result;return waitResult(ag,n0,null);}
       if (s0.running) return { error: 'Huyền Poster đang làm dở việc trước. Anh chờ xong rồi nói tiếp nhé.' };
       ag.run(q); return waitResult(ag, n0, null);
     },
@@ -231,20 +308,11 @@
     /* 1.0.26 — tiến độ đang làm (để HUYỀN LIVE nói "anh chờ Huyền xíu, Huyền đang …") */
     progressText() { try { const a = lastAgent; if (!a || !a.state().running) return ''; const t = String(a.logText(Math.max(0, a.logCount() - 1)) || '').trim().split('\n').pop(); return t.slice(-140); } catch (_) { return ''; } },
     busy() { try { const a = frame && frame.contentWindow && frame.contentWindow.__IDECO_MKT_AGENT; return !!(a && (a.pending() || a.state().running)); } catch (_) { return false; } },
-    isPosterRequest(q) { if (host.sendChosenRequest(q)) return true; const f = fold(q); const posterWords = /poster|ke toa|packshot|nhom thuoc|khong phai thuoc|khach (hang )?moi|(da|dang) chon|duyet (va )?dang|dang poster|anh tu do|bao gia/.test(f); if (!posterWords && /kpi|doanh so|doanh thu|chua dat hang|cong no|danh gia|hoat dong ban hang|nhan vien|cham soc khach/.test(f)) return false; return document.body.classList.contains('show-poster') || /bao gia|ban nhap/.test(f) || /poster|ke toa|packshot|nhom thuoc|khong phai thuoc|khach (hang )?moi|(da|dang) chon|duyet (va )?dang|dang poster|anh tu do/.test(f); }
+    isPosterRequest(q) { if (host.sendChosenRequest(q)) return true; const f = fold(q); const posterWords = /poster|ke toa|packshot|nhom thuoc|khong phai thuoc|khach (hang )?moi|(da|dang) chon|duyet (va )?dang|dang poster|anh tu do|bao gia/.test(f); if (!posterWords && /kpi|doanh so|doanh thu|chua dat hang|cong no|danh gia|hoat dong ban hang|nhan vien|cham soc khach/.test(f)) return false; return document.body.classList.contains('show-poster') || /poster|ke toa|packshot|nhom thuoc|khong phai thuoc|khach (hang )?moi|(da|dang) chon|duyet (va )?dang|dang poster|anh tu do/.test(f); }
   };
   const YES = /^(co|vang|da|u|uh|ok|oke|dong y|duoc|chac chan|xac nhan|gui|gui di|gui ngay|gui luon|duyet|dang|dang luon|lam|lam tiep|tiep|tiep tuc|chon|chot)\b|dong y|xac nhan|gui ngay|gui luon|duyet( va)? dang|dang luon/;
   const NO = /\b(huy|khong|thoi|dung|bo qua|stop|chua|de sau|khoan)\b/;
   function matchAnswer(q, opts) {
-    var intent=fold(q).replace(/[.!?]+$/,'');
-    if(/xong chua|den dau|tien do|bao lau|nhu the nao|noi lai|nhac lai|gi vay|duoc chua/.test(intent)||/\?$/.test(String(q).trim()))return null;
-    var again=opts.find(o=>o.value==='again');
-    var publish=opts.find(o=>o.value==='pub');
-    var reject=opts.find(o=>/^(no|stop|cancel|skip)$/.test(o.value));
-    if(/\b(khong|chua|khoan|huy|dung gui|dung dang|bo qua|stop)\b/.test(intent))return reject?reject.value:null;
-    if(again&&/tao lai|lam lai|ve lai/.test(intent))return again.value;
-    if(publish)return /^(duyet( va dang)?|dong y|dang( luon| di| len quan tri)?|xac nhan dang)$/.test(intent)?publish.value:null;
-    if(opts.some(o=>o.value==='go'&&/gui ngay/.test(fold(o.label))))return /^(xac nhan |dong y )?(gui|goi)( di| ngay| luon)?$/.test(intent)?'go':null;
     const f = fold(q); let best = null, bs = 0;
     opts.forEach(o => { const lf = fold(o.label).replace(/[^a-z0-9 ]+/g, ' ').trim(); if (!lf) return; if (f.includes(lf)) { if (lf.length * 10 > bs) { best = o; bs = lf.length * 10; } return; } const lt = lf.split(' ').filter(t => t.length >= 3), hit = lt.filter(t => f.includes(t)).length; if (lt.length && hit / lt.length >= 0.6 && hit > bs) { best = o; bs = hit; } });
     if (best) return best.value;
@@ -261,8 +329,8 @@
       if (signal && signal.aborted) return { text: tail(ag.logText(n0), 1500) + '\n(Đã dừng theo dõi trong Chat — Huyền Poster vẫn chạy tiếp ở tab 🖼 Poster.)' };
       if (onProgress) { const cur = tail(ag.logText(n0), 1200); if (cur && cur !== shown) { shown = cur; try { onProgress(cur); } catch (_) {} } }
       const p = ag.pending();
-      if (p) { const before = ag.logText(n0).replace(p.q, '').trim(); return { ask: (before ? 'Tiến độ: ' + tail(before, 900) + '\n\n' : '') + p.q, options: p.options.map(o => o.label), thumbs: p.thumbs || [], kind: p.kind || '' }; }
-      if (!p && !ag.state().running) return { text: tail(ag.logText(n0),onProgress?12000:1800) || 'Chưa có kết quả để xác nhận.' };
+      if (p && p.q !== prevQ) { const before = ag.logText(n0).replace(p.q, '').trim(); return { ask: (before ? 'Tiến độ: ' + tail(before, 900) + '\n\n' : '') + p.q, options: p.options.map(o => o.label), thumbs: p.thumbs || [], kind: p.kind || '' }; }
+      if (!p && !ag.state().running) return { text: ag.logText(n0) || 'Huyền Poster đã làm xong.' };
       await sleep(600);
     }
     return { text: tail(ag.logText(n0), 3000) + '\n(Việc vẫn đang chạy — xem tiếp ở tab 🖼 Poster.)' };

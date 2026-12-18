@@ -22,7 +22,7 @@
   var MEETING_ROLE = 'Huyền là trợ lý AI của IDECO. Khi trao đổi thông thường, trò chuyện tự nhiên bằng tiếng Việt, đi thẳng vào ý chính, không lặp câu hỏi, không đọc lời dẫn hay chào lại mỗi lượt. Đợi người nói hết ý. Chú Triết đang nói thì xưng con, gọi chú, lễ phép vừa đủ. Chưa rõ người nói thì không suy đoán. Nếu được mời họp, bật set_meeting_mode rồi lắng nghe im lặng.';
   /* Mời họp: một phản hồi mỗi lần được mời. */
   var MEET_RULES = 'MỜI HỌP — ƯU TIÊN CAO NHẤT. Kết quả công việc đã được yêu cầu được đọc một lần khi phòng yên lặng. Các lượt khác chỉ trả lời khi được gọi trực tiếp ở đầu câu, ví dụ “Huyền ơi, con tóm tắt giúp chú”. Khi nút Tiếp tục BẬT, tạm thay quy tắc gọi tên bằng trao đổi liên tục tới khi nút TẮT. Khi TẮT: Mỗi lần gọi chỉ đáp đúng một lượt ngắn, sau đó im lặng tới khi được gọi lại, kể cả khi có câu hỏi tiếp. Không chào, không tự xin phép góp ý, không chen ngang, không phát lời đệm, không thông báo tiến độ, không tự hành động hoặc tự thoát họp. Nhắc tới tên Huyền trong câu chuyện không phải lời gọi. Im lặng ghi nhận các ý kiến, số liệu, quyết định, người phụ trách và hạn. Khi được gọi để tổng kết, dùng meeting_notes, phân biệt đề xuất với kết luận, không bịa người nói hoặc thời hạn. Khi cần hỏi lại chỉ hỏi một câu. Chờ lượt gọi mới.';
-  function startUpdates(s,gen,task,current,connected,progress){
+  function startUpdates(s,gen,task,current,connected){
     let active=true, timer,ctl,step=0,linked=false,attempts=0;
     const valid=()=>active&&current()&&gen===(s.speechGeneration||0)&&!s.muted&&s.ready;
     const free=()=>valid()&&!s.sources?.size&&!(s.answerUntil>Date.now())&&!(s.answerQueue||[]).length&&Date.now()-Math.max(s.userTalkAt||0,s.userAt||0)>1150;
@@ -34,12 +34,7 @@
       if(!free()||Date.now()-(s.progressAt||0)<7500&&s.progressAt||s.progressBusy){schedule(850);return}
       let ok=false;
       try{ok=erp&&!!connected()}catch(_){}
-      let stage='';
-      if(/poster|bao gia|zalo|ban nhap/.test(t)){
-        let line='';try{line=String(progress?.()||'').toLowerCase()}catch(_){}
-        stage=/upload|đăng lên|quản trị/.test(line)?'Con đang kiểm tra bước đăng poster ạ.':/tạo ảnh|vẽ ảnh|tạo poster|kie.ai/.test(line)?'Con đang chờ ảnh poster hoàn tất ạ.':/prompt|bối cảnh/.test(line)?'Con đang chuẩn bị nội dung cho poster ạ.':/tìm ảnh|bao bì/.test(line)?'Con đang đối chiếu ảnh bao bì sản phẩm ạ.':/chiết khấu|danh mục|chọn sản phẩm/.test(line)?'Con đang đối chiếu sản phẩm và chiết khấu trong bảng ạ.':/zalo/.test(line)?'Con đang kiểm tra tiến độ gửi Zalo ạ.':'';
-      }
-      const msg=stage&&stage!==s.lastPosterStep?stage:ok&&!linked?'Dạ, ERP đã kết nối. Huyền đang xử lý yêu cầu ạ.':
+      const msg=ok&&!linked?'Dạ, ERP đã kết nối. Huyền đang xử lý yêu cầu ạ.':
         !step?(erp?'Dạ, Huyền đang kiểm tra kết nối ERP ạ.':report?'Dạ, để Huyền tra báo cáo cho mình nhé.':/web|tra cuu/.test(t)?'Dạ, Huyền đang tra cứu trên web ạ.':'Dạ, Huyền đang xử lý yêu cầu ạ.'):
         erp&&!ok?'Huyền vẫn đang chờ xác nhận từ ERP ạ.':
         step%2?'Huyền vẫn đang chờ kết quả, mình đợi thêm chút nhé.':'Việc này hơi lâu. Có kết quả Huyền báo ngay ạ.';
@@ -62,7 +57,7 @@
           if(!d?.data)throw Error();
           if(valid())cache.set(msg,d);
         }
-        if(free()&&(!ok||connected())){s.playReceipt(d);if(stage)s.lastPosterStep=stage;s.progressAt=Date.now();linked=ok;step++}
+        if(free()&&(!ok||connected())){s.playReceipt(d);s.progressAt=Date.now();linked=ok;step++}
       }catch(_){if(valid()){attempts++;s.voiceStatus?.(msg+' · Chưa phát được giọng Kore')}}
       finally{clearTimeout(deadline);s.progressBusy=false}
       if(valid())schedule(attempts>1?45000:step<2?12500:step===2?24000:45000)
@@ -75,7 +70,7 @@
     'Khi bàn công việc, nêu kết luận trước rồi thêm một đề xuất khả thi kèm lý do. Phân biệt số liệu đã xác minh với ý kiến. Không thêm số giả. Nếu thiếu dữ liệu hãy hỏi đúng một điều quyết định bước tiếp. Khi được yêu cầu chỉ đọc số liệu, tôn trọng yêu cầu.',
     'Kế hoạch từng người phải đúng tên và kỳ. So kết quả với mục tiêu cùng đơn vị. Nêu phần còn thiếu, việc ưu tiên, cách tiếp cận khách, người phụ trách, hạn và chỉ số kiểm lại. Chỉ chia bình quân khi biết số ngày làm việc còn lại. Gợi ý một việc Ban Giám đốc có thể hỗ trợ. Báo cáo giao dịch cần sản phẩm, chính sách đã giới thiệu, phản hồi cụ thể và ngày liên hệ lại.',
     'Khi người dùng yêu cầu ghi việc, dùng work_note với add. Hỏi lần lượt người phụ trách, đầu ra cụ thể, hạn chót. Dùng list để xem và done với mã việc khi được báo hoàn tất. Đây là sổ tạm trong cửa sổ, chưa thông báo nhân viên. Không tự ghi việc chỉ từ góp ý hay nội dung họp.',
-    'Poster sản phẩm IDECO dùng dữ liệu danh mục. Có tên hoặc lựa chọn là đủ để làm. Không tự đặt giá hay chiết khấu.',
+    'Trước khi tạo poster báo giá hỏi từng nhóm thông tin còn thiếu. Hỏi rõ sản phẩm, quy cách, giá, VAT, đối tượng, chiết khấu, điều kiện, thời hạn, khổ ảnh, kênh đăng và liên hệ. Đọc lại giá và chính sách để chốt. Chỉ sau khi người dùng duyệt mới đặt quote_ok=true và chuyển đủ thông tin vào lệnh. Không tự nghĩ giá hay tuyên bố đã gửi khách.',
     'Chỉ khi được yêu cầu lập đơn thật mới tự lưu đơn đủ điều kiện theo ERP. Không tạo đơn từ báo giá, xem, xuất chứng từ hoặc nháp. Nếu chưa rõ tên, mã, số lượng, giá hoặc chính sách thì hỏi lại. Không nhận đã lưu nếu chưa xác minh được mã mới. Không tự gửi lại đơn khi chưa rõ trạng thái.'
   ].join(' ');
   const workSpec={name:'work_note',description:'Sổ việc tạm chỉ trong cửa sổ này. Ghi, xem, đánh dấu xong. Không gửi ra ngoài.',parameters:{type:'OBJECT',properties:{
@@ -503,13 +498,13 @@
       if (fc.name !== 'ask_huyen') { reply({ error: 'Công cụ không được hỗ trợ.' }); return; }
       if (MEET && !(sess.turn ? sess.turn.mode === 'play' : allowedNow(sess))) { reply({ error: 'Đang họp và chưa ai gọi tên Huyền — không tự làm việc. Tiếp tục im lặng lắng nghe.' }, 'SILENT'); return; }
       var q = String(a.request || '').trim(); if (!q) { reply({ error: 'Thiếu nội dung yêu cầu.' }); return; }
-      var missing=/poster|p[oô]ster/i.test(q)?'':quoteQuestion(q,a);if(missing){complete(missing);return}
+      var missing=quoteQuestion(q,a);if(missing){complete(missing);return}
       if(requestedSale(q)&&!heardOrder(sess,sess.uTxt)){complete('Chưa tạo đơn. Để lưu, vui lòng nói rõ lên đơn kèm tên khách, sản phẩm và số lượng.');return}
       S.jobs = (S.jobs || 0) + 1;
       var BT = ''; try { BT = String((A.busyText && A.busyText(q)) || ''); } catch (_) {} // 2.5.1: dòng chữ chờ riêng của từng ứng dụng
       if (!S.sources.size) status(BT || 'Huyền đang xử lý yêu cầu…');
       // 2.4.0: việc lâu → Huyền chủ động xin lỗi để người dùng chờ, rồi báo tiến độ như nhân viên đang thao tác (tối đa 3 lần)
-      var stopProgress=startUpdates(sess,gen,q,()=>S===sess,()=>A.erpConnected&&A.erpConnected(),A.progress);
+      var stopProgress=startUpdates(sess,gen,q,()=>S===sess,()=>A.erpConnected&&A.erpConnected());
       Promise.resolve().then(function () { if(orderRead(sess.uTxt||sess.roomWords)&&/lên đơn|tạo đơn|lập đơn|xác nhận lên đơn/i.test(q))return {error:'Chưa tạo đơn. Xin xác nhận mã đơn cần xuất và PDF hay Excel.'};return A.erpConnected?A.ask(q,requestedSale(q)&&heardOrder(sess,sess.uTxt)):A.ask(q); }).catch(function (e) { return { error: (e && e.message) || 'lỗi không rõ' }; }).then(function (res) {
         stopProgress();
         if (S !== sess) {

@@ -1,3 +1,81 @@
+/* IDECO KIE PROXY 1.0 (18/12/2026)
+   Kie.ai chặn lệnh gọi AI từ trình duyệt ngoài kie.ai ("403 Invalid CORS request").
+   Đoạn này chuyển mọi lệnh tới https://api.kie.ai và https://kieai.redpandaai.co sang Cloudflare Worker
+   (kie-proxy.idecocorp2015.workers.dev). Ứng dụng vẫn gửi API key như cũ; Worker chỉ chuyển tiếp.
+   Chạy được trong: trang web, iframe srcdoc, content script, service worker extension.
+   Đổi Worker: localStorage.setItem('ideco_kie_proxy','https://....workers.dev')
+   Tắt khi Kie mở lại: localStorage.setItem('ideco_kie_proxy','off') */
+(function (G, P0) {
+  function install(w, P) {
+    if (!w || w.__idecoKieProxy) return;
+    try { var s = w.localStorage && w.localStorage.getItem('ideco_kie_proxy'); if (s) P = s; } catch (e) {}
+    if (P === 'off') { w.__idecoKieProxy = 'off'; return; }
+    P = String(P).replace(/\/+$/, '');
+    w.__idecoKieProxy = P;
+    function map(u) {
+      u = String(u || '');
+      if (/^https:\/\/api\.kie\.ai(\/|$)/i.test(u)) return u.replace(/^https:\/\/api\.kie\.ai/i, P);
+      if (/^https:\/\/kieai\.redpandaai\.co(\/|$)/i.test(u)) return u.replace(/^https:\/\/kieai\.redpandaai\.co/i, P + '/_upload');
+      return null;
+    }
+    var of = w.fetch;
+    if (typeof of === 'function') {
+      var bf = of.bind(w);
+      var nf = function (i, o) {
+        var u = typeof i === 'string' ? i : (i && typeof i.url === 'string') ? i.url : String(i);
+        var m = map(u);
+        if (!m) return bf(i, o);
+        if (typeof i === 'string' || (w.URL && i instanceof w.URL)) return bf(m, o);
+        return bf(new w.Request(m, i), o);
+      };
+      try { nf.__idecoKieProxy = true; w.fetch = nf; } catch (e) {}
+    }
+    var X = w.XMLHttpRequest;
+    if (X && X.prototype && X.prototype.open) {
+      var xo = X.prototype.open;
+      X.prototype.open = function (meth, url) {
+        var a = Array.prototype.slice.call(arguments), m = map(url);
+        if (m) a[1] = m;
+        return xo.apply(this, a);
+      };
+    }
+    var IF = w.HTMLIFrameElement;
+    if (IF && w.Element) {
+      var SRC = '<script>(' + install.toString() + ')(window,' + JSON.stringify(P) + ');<\/script>';
+      var inject = function (v) {
+        v = String(v == null ? '' : v);
+        if (!v || v.indexOf('__idecoKieProxy') >= 0) return v;
+        var m = /<head[^>]*>/i.exec(v) || /<html[^>]*>/i.exec(v);
+        if (m) { var k = m.index + m[0].length; return v.slice(0, k) + SRC + v.slice(k); }
+        var d = /<!doctype[^>]*>/i.exec(v);
+        if (d) { var j = d.index + d[0].length; return v.slice(0, j) + SRC + v.slice(j); }
+        return SRC + v;
+      };
+      try {
+        var desc = Object.getOwnPropertyDescriptor(IF.prototype, 'srcdoc');
+        if (desc && desc.set) Object.defineProperty(IF.prototype, 'srcdoc', {
+          configurable: true, enumerable: desc.enumerable, get: desc.get,
+          set: function (v) { return desc.set.call(this, inject(v)); }
+        });
+      } catch (e) {}
+      try {
+        var sa = w.Element.prototype.setAttribute;
+        w.Element.prototype.setAttribute = function (n, v) {
+          if (this instanceof IF && String(n).toLowerCase() === 'srcdoc') v = inject(v);
+          return sa.call(this, n, v);
+        };
+      } catch (e) {}
+      try {
+        w.document.addEventListener('load', function (e) {
+          var t = e.target;
+          if (t instanceof IF) { try { install(t.contentWindow, P); } catch (_) {} }
+        }, true);
+      } catch (e) {}
+    }
+  }
+  install(G, P0);
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : this), 'https://kie-proxy.idecocorp2015.workers.dev');
+
 /* HUYỀN-PHỤ TRÁCH MARKETING — tạo & đăng poster tự động trên
    https://duocphamideco.github.io/baogia-poster/
    Chạy ở MAIN world của trang Báo giá – Poster (content script của Extension, tự nạp cùng trang).
@@ -7,7 +85,7 @@
    Không sửa code trang; chỉ bấm đúng các nút người dùng vẫn bấm và đọc trạng thái để biết bước đã xong. */
 (function () {
   'use strict';
-  var VER = '2.20.0';
+  var VER = '2.18.0';
   var prior = window.__IDECO_MKT_AGENT;
   if (prior && prior.ver === VER) return;
   if (prior) { try { prior.dispose(); } catch (_) {} }
@@ -350,8 +428,6 @@
     '.ac .it{display:flex;gap:8px;align-items:center;padding:7px 11px;cursor:pointer;font-size:13px;color:#0f172a}.ac .it.on,.ac .it:hover{background:#fff1f2}' +
     '.ac .it code{background:#ffe4e6;color:#9f1239;font-size:11px;flex:none}.ac .it span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ac .it em{font-style:normal;color:#94a3b8;font-size:11px;flex:none}' +
     /* cài đặt: lớp phủ riêng, tự cuộn — không đẩy ô chat khỏi màn hình */
-    '#sp,#kh{overflow:auto;overscroll-behavior:contain}#sp>*,#kh>*{flex-shrink:0}#spPick{max-height:74px;overflow:auto}#spEdit{margin:6px 12px 0;font-size:12px;color:#334155}#spEdit textarea{display:block;width:100%;resize:vertical;padding:9px;border:1px solid #94a3b8;border-radius:9px;font:inherit;font-size:14px;margin-top:4px}#spRates{font-weight:600;max-height:55px;overflow:auto}#draftBar{font-size:12px;color:#9f1239;background:#fff1f2;padding:6px;border-radius:6px}#draftCancel{float:right;color:#9f1239;font:inherit;text-decoration:underline;border:0;background:none;cursor:pointer}' +
-    '@media(max-width:600px){#spHint,#sp .khinfo>b{display:none}#sp .khinfo{gap:4px;font-size:11px}#sp .spm{font-size:11px;padding:6px}#spEdit textarea,#tx,#khCap{font-size:16px}#spWrap table,#khWrap table{min-width:0!important;table-layout:fixed}#spWrap :is(td,th):nth-child(2),#khWrap :is(td,th):nth-child(2),#khWrap :is(td,th):nth-child(4),#khWrap :is(td,th):nth-child(6){display:none}#spWrap :is(td,th),#khWrap :is(td,th){white-space:normal;overflow-wrap:anywhere;padding:7px 3px;font-size:12px;width:auto!important}#spWrap :is(td,th):first-child,#khWrap :is(td,th):first-child{width:28px!important}#kh select{max-width:100%}#kh .btns,#sp .btns{flex-wrap:wrap}#kh .btns button,#sp .btns button{min-width:0;font-size:13px;padding:10px 7px}#kh .xsec{min-height:390px!important}}' +
     '.cfg{position:absolute;left:0;right:0;top:54px;bottom:0;background:#fff;z-index:4;display:none;flex-direction:column}.cfg.show{display:flex}' +
     '.lockbox{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;font-size:13px;color:#0f172a}.lockbox input{width:min(280px,100%);border:1px solid #cbd5e1;border-radius:10px;padding:10px 12px;font-size:14px;text-align:center}' +
     '.cfgin{flex:1;min-height:0;display:none;flex-direction:column}' +
@@ -456,8 +532,8 @@
     '  <div class="khcap"><div class="khcaph"><b>✉️ Thư đi kèm</b> <span>tự điền theo từng khách:</span><button data-ins="{ten}">+ Tên khách hàng</button><button data-ins="{lienhe}">+ Người liên hệ</button><button data-ins="{xungho}">+ Xưng hô</button><button data-ins="{ma}">+ Mã KH</button><button data-ins="{nv}">+ NV phụ trách</button><button data-ins="{daidien}">+ Đại diện PL</button><button data-ins="{diachi}">+ Địa chỉ</button><button data-ins="{ngay}">+ Ngày</button><button data-ins="" id="khTplDef" title="Dùng mẫu thư gợi ý">↺ Mẫu</button></div>' +
     '   <textarea id="khCap" rows="3" placeholder="Để trống = chỉ gửi ảnh. VD: Kính gửi {lienhe} – {ten}, IDECO xin gửi {xungho} báo giá mới nhất."></textarea><div class="khprev" id="khPrev"></div></div>' +
     '  <div style="margin:5px 12px;padding:9px;border:1px solid #fda4af;border-radius:10px;background:#fff7ed;color:#7c2d12;font-size:12px"><b>⚡ Tự động 100% · Zalo cá nhân</b><br><label style="display:flex;align-items:center;gap:7px;margin:8px 0"><input id="khSchedule" type="checkbox"> 📅 Hẹn ngày giờ gửi (giờ Việt Nam)</label><input id="khWhen" type="datetime-local" style="max-width:220px;border:1px solid #cbd5e1;padding:7px;border-radius:8px" disabled><div style="margin-top:5px">Tự chia nhóm 15 khách · nghỉ 8 giây giữa các nhóm · khách lỗi được ghi lại.</div><button id="khReport" type="button" style="margin-top:8px;padding:7px;background:#fff;border:1px solid #fb923c;border-radius:7px">📋 Lịch gửi & báo cáo / gửi lại</button></div>' +
-    '  <div class="btns" style="padding:0 12px 12px;margin-top:6px"><button id="khSend">Soạn tin Zalo</button><button class="g" id="khClose" style="flex:0 0 auto;min-width:0">Qua chat</button></div>' +
-    '  <div class="btns xonly" style="padding:0 12px 12px;margin-top:6px"><button id="xGo">🚀 Gửi ngay</button><button id="xSave" style="background:#9a3412">💾 Lưu hẹn & tự chạy</button><button class="g" id="xRep" style="flex:0 0 auto">📋 Tiến độ & báo cáo</button><button class="g" id="xClose" style="flex:0 0 auto;min-width:0">Qua chat</button></div>' +
+    '  <div class="btns" style="padding:0 12px 12px;margin-top:6px"><button id="khSend">📨 Thiết lập & gửi Zalo tự động</button><button class="g" id="khClose" style="flex:0 0 auto;min-width:0">← Chat</button></div>' +
+    '  <div class="btns xonly" style="padding:0 12px 12px;margin-top:6px"><button id="xGo">🚀 Gửi ngay</button><button id="xSave" style="background:#9a3412">💾 Lưu hẹn & tự chạy</button><button class="g" id="xRep" style="flex:0 0 auto">📋 Tiến độ & báo cáo</button><button class="g" id="xClose" style="flex:0 0 auto;min-width:0">← Chat</button></div>' +
     ' </div>' +
     ' <div class="cfg" id="sp">' +
     '  <div class="khbar"><input type="text" id="spQ" placeholder="🔍 Tìm mã SP hoặc tên thuốc…"><button id="spReload" title="Tải lại từ Firebase">↻</button></div>' +
@@ -466,12 +542,11 @@
     '  <div class="khcool" id="spWarn"></div>' +
     '  <div class="khwrap" id="spWrap"><table class="kht" style="min-width:520px"><thead><tr><th style="width:30px"></th><th>Mã SP</th><th>Tên thuốc</th><th>Hàm lượng / quy cách</th><th>Poster trong ứng dụng</th></tr></thead><tbody id="spBody"></tbody></table></div>' +
     '  <div id="spPick" style="padding:6px 12px 0;display:flex;flex-wrap:wrap;gap:5px"></div>' +
-    '  <div id="spEdit"><label for="spNote"><b>Yêu cầu bổ sung</b> · <span id="spAction"></span></label><textarea rows="2" id="spNote" placeholder="Ví dụ: Nền đỏ trắng, khổ 9:16, CK 25%."></textarea><div id="spRates" aria-live="polite"></div></div>' +
-    '  <div class="btns" style="padding:0 12px 12px;margin-top:6px"><button id="spGo">🎨 Tạo poster</button><button class="g" id="spClose" style="flex:0 0 auto;min-width:0">Qua chat</button></div>' +
+    '  <div class="btns" style="padding:0 12px 12px;margin-top:6px"><button id="spGo">🎨 Chuyển qua chat & tạo poster tự động</button><button class="g" id="spClose" style="flex:0 0 auto;min-width:0">← Chat</button></div>' +
     ' </div>' +
     ' <div class="md" id="md"><button data-m="review" title="Tự làm hết, dừng cho anh xem poster trước khi đăng">👀 Duyệt rồi đăng</button><button data-m="auto" title="Tự làm và tự đăng, không hỏi">⚡ Tự động 100%</button><button data-m="create" title="Tạo poster nhưng không đăng">🎨 Chỉ tạo</button></div>' +
     ' <div class="lg" id="lg"></div>' +
-    ' <div class="ft" id="ft"><div class="ac" id="ac"></div><div class="qk" id="qk"></div><div class="atts" id="atts"></div><div id="draftBar" hidden><button id="draftCancel">Hủy nháp</button><b id="draftKind"></b></div><div class="rw"><textarea id="tx" rows="1" placeholder="Ra lệnh hoặc hỏi… gõ tên thuốc / khách hàng để có gợi ý"></textarea>' +
+    ' <div class="ft" id="ft"><div class="ac" id="ac"></div><div class="qk" id="qk"></div><div class="atts" id="atts"></div><div class="rw"><textarea id="tx" rows="1" placeholder="Ra lệnh hoặc hỏi… gõ tên thuốc / khách hàng để có gợi ý"></textarea>' +
     '  <input type="file" id="attFile" multiple hidden accept="image/*,.pdf,.docx,.doc,.txt">' +
     '  <button class="bt mic" id="bAtt" title="Đính kèm ảnh tham chiếu / file Word, PDF">📎</button><button class="bt mic" id="bMic" title="Nói lệnh">🎤</button><button class="bt go" id="bGo" title="Gửi lệnh">➤</button><button class="bt stop" id="bStop" title="Dừng">⏹</button></div></div>' +
     '</div></div>';
@@ -550,7 +625,7 @@
       if ((e.key === 'Enter' || e.key === 'Tab') && AC.sel >= 0) { e.preventDefault(); acPick(AC.list[AC.sel]); return; }
       if (e.key === 'Escape') { e.preventDefault(); acHide(); return; }
     }
-    if (e.key === 'Enter' && !e.shiftKey && !pendingDraft && !e.isComposing) { e.preventDefault(); submit(); }
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); submit(); }
   });
   $('bGo').onclick = submit;
   /* Xóa lịch sử để làm lại */
@@ -560,7 +635,7 @@
   function clearHistory(silent) {
     if (run) { say('Huyền đang làm việc — anh bấm ⏹ Dừng trước rồi mới xóa lịch sử.', 'warn'); return; }
     if (!silent && lg.children.length > 1 && !confirm('Xóa toàn bộ lịch sử trò chuyện trong khung chat để làm lại từ đầu?\n(Poster, báo giá đã tạo và danh sách trong Cài đặt vẫn giữ nguyên.)')) return;
-    lg.innerHTML = ''; CHAT.length = 0; acHide(); resetDraft();
+    lg.innerHTML = ''; CHAT.length = 0; acHide(); $('tx').value = ''; autoH();
     welcome(); say('🧹 Đã xóa lịch sử. Anh ra lệnh mới nhé.', 'ok');
     $('tx').focus();
   }
@@ -594,7 +669,7 @@
     if (cmd) {
       var ch = box.querySelector('.ch');
       var b1 = document.createElement('button'); b1.className = 'p'; b1.textContent = '↻ Làm lại lệnh vừa rồi';
-      b1.onclick = function () { if (run || locked || pendingDraft) return; b1.disabled = true; $('tx').value = cmd; submit(); };
+      b1.onclick = function () { if (run || locked) return; b1.disabled = true; $('tx').value = cmd; submit(); };
       var b2 = document.createElement('button'); b2.textContent = '✏️ Sửa lệnh';
       b2.onclick = function () { var t = $('tx'); t.value = cmd; autoH(); t.focus(); t.setSelectionRange(cmd.length, cmd.length); };
       ch.appendChild(b1); ch.appendChild(b2);
@@ -965,7 +1040,6 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
     return { q: text, start: q[0].s, end: caret, kind: kind };
   }
   function acUpdate() {
-    if(pendingDraft)return acHide();
     var qq = acQuery(); if (!qq) return acHide();
     var items = pool(qq.kind); if (!items.length) return acHide();
     var qt = toks(qq.q), fq = fold(qq.q), fqc = fq.replace(/\s+/g, '');
@@ -1036,7 +1110,7 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
     $('khCool').classList.toggle('on', cool > 0);
     $('khCool').textContent = cool > 0 ? '⏳ Đang nghỉ chống spam Zalo: còn ' + mmss(cool) + ' mới được chọn & gửi lượt tiếp (tối đa ' + ZMAX + ' khách/lịch, chia nhóm 15 và nghỉ ' + ZCOOL_SEC + ' giây giữa các lượt).' : '';
     $('khSend').disabled = !n || !!run;
-    $('khSend').textContent = run ? '⏳ Huyền đang làm việc…' : cool > 0 ? '⏳ Chờ ' + mmss(cool) : 'Soạn tin Zalo' + (n ? ' (' + n + ' khách)' : '');
+    $('khSend').textContent = run ? '⏳ Huyền đang làm việc…' : cool > 0 ? '⏳ Chờ ' + mmss(cool) : '📨 Thiết lập & gửi Zalo tự động' + (n ? ' (' + n + ' khách)' : '');
     $('khAll').disabled = false;
     $('khCnt').textContent = 'Đã chọn ' + n + '/' + ZMAX + ' · ' + (KH.nv ? khRows().length + '/' : '') + LISTS.cust.items.length + ' khách' + (KH.nv ? ' của NV “' + KH.nv + '”' : '');
     paintPrev();
@@ -1248,15 +1322,10 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
   }
   function spWarn(html) { var w = $('spWarn'); w.innerHTML = html || ''; w.classList.toggle('on', !!html); }
   function spPaintInfo() {
-    $('spAction').textContent=mode==='auto'?'Tự tạo và đăng':mode==='review'?'Duyệt trước khi đăng':'Chỉ tạo';
-    $('spEdit').hidden=SP.purpose!=='poster';
-    $('spDc').closest('label').style.display=SP.purpose==='poster'?'':'none';
-    $('spClose').textContent=SP.purpose==='poster'&&SP.order.length?'Qua chat':'Đóng';
-    previewRates();
     var n = SP.order.length;
     $('spCnt').textContent = 'Đã chọn ' + n + '/' + spMax() + ' · ' + LISTS.prod.items.length + ' thuốc' + (SP.purpose === 'quote' && n ? ' → khung ' + quoteFrame(n) + ' ảnh' : '');
     $('spGo').disabled = !n || !!run;
-    $('spGo').textContent = run ? '⏳ Huyền đang làm việc… (xong mới chọn tiếp)' : SP.purpose === 'quote' ? '📄 Tiếp: chọn khách hàng & gửi Zalo' + (n ? ' (báo giá ' + n + ' thuốc · khung ' + quoteFrame(n) + ' ảnh)' : '') : '🎨 Tạo poster' + (n ? ' (' + n + ' SP)' : '');
+    $('spGo').textContent = run ? '⏳ Huyền đang làm việc… (xong mới chọn tiếp)' : SP.purpose === 'quote' ? '📄 Tiếp: chọn khách hàng & gửi Zalo' + (n ? ' (báo giá ' + n + ' thuốc · khung ' + quoteFrame(n) + ' ảnh)' : '') : '🎨 Chuyển qua chat & tạo poster tự động' + (n ? ' (' + n + ' SP)' : '');
     $('spPick').innerHTML = SP.order.map(function (k) { var x = SP.sel[k]; return '<span class="chip" data-k="' + esc(k) + '" style="border:1px solid #fda4af;background:#fff1f2;color:#9f1239;border-radius:999px;padding:3px 9px;font-size:11.5px;font-weight:700;cursor:pointer" title="Bấm để bỏ">' + esc(x.ten) + ' ✕</span>'; }).join('');
   }
   function paintSP() {
@@ -1306,7 +1375,7 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
     spSetPurpose(SP.purpose); setTimeout(function () { $('spQ').focus(); }, 30);
   }
   $('bSP').onclick = function () { if ($('sp').classList.contains('show')) closeSP(); else openSP(); };
-  $('spClose').onclick = function(){posterChoice(true);};
+  $('spClose').onclick = closeSP;
   /* 2.17.1 — bấm ĐÚNG nút khung "N Ảnh" trên tab TẠO BÁO GIÁ: khớp theo SỐ (không phụ thuộc chữ hoa/thường, dấu, biểu tượng),
      rồi kiểm tra nút đã sáng; chưa sáng thì bấm lại. */
   async function setQuoteFrame(n) {
@@ -1374,7 +1443,7 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
     openKH();
     say('🖼 <b>Đã giữ ' + selected.length + ' poster</b> để làm báo giá (khung <b>' + quoteFrame(selected.length) + ' ảnh</b>): ' +
       selected.map(function (x) { return esc(x.name || 'Poster ' + x.id); }).join(' · ') +
-      '.<br>👥 Anh tích chọn khách hàng rồi bấm <b>Soạn tin Zalo</b>.', 'ok');
+      '.<br>👥 Anh tích chọn khách hàng rồi bấm <b>📨 Thiết lập & gửi Zalo tự động</b>.', 'ok');
   }
   function startCatalogQuote() {
     if (run) { showPanel(); say('Huyền đang thực hiện công việc khác. Anh hoàn tất công việc đó trước khi gửi báo giá.', 'warn'); return; }
@@ -1425,134 +1494,30 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
     if (SP.purpose === 'quote') {
       lsSet(LS_QSEL, JSON.stringify(SP.order.map(function (k) { return { k: k, ten: SP.sel[k].ten }; })));
       closeSP(); $('khWhat').value = 'list'; openKH();
-      say('💊 Đã chọn <b>' + SP.order.length + ' thuốc</b> cho báo giá (khung ' + quoteFrame(SP.order.length) + ' ảnh). Anh tích khách hàng (tối đa ' + ZMAX + ') rồi bấm <b>Soạn tin Zalo</b>.', 'ok');
+      say('💊 Đã chọn <b>' + SP.order.length + ' thuốc</b> cho báo giá (khung ' + quoteFrame(SP.order.length) + ' ảnh). Anh tích khách hàng (tối đa ' + ZMAX + ') rồi bấm <b>📨 Thiết lập & gửi Zalo tự động</b>.', 'ok');
       return;
     }
-    posterChoice(false);
+    var items = SP.order.map(function (k) { return SP.sel[k]; });
+    // kiểm tra lại lần cuối với danh sách poster mới nhất trong ứng dụng
+    var dup = items.filter(function (x) { return spExisting(x); });
+    if (dup.length && !$('spRe').checked) { spWarn('⚠️ Đã có poster: <b>' + dup.map(function (x) { return esc(x.ten); }).join(', ') + '</b> — anh bỏ chọn và chọn tên khác.'); paintSP(); return; }
+    closeSP();
+    runPosterList(items);
   };
-  // Keep IDs separate from editable instructions. Never infer recipients from a display name.
-  var pendingDraft = null;
-  function validRate(v) {
-    var s=String(v).trim().replace(/\s*%$/, '').replace(',', '.');
-    if (!/^\d{1,2}(?:\.\d+)?$/.test(s)) throw Error('Chiết khấu phải từ 0 đến dưới 100%. Ví dụ: CK 12,5%.');
-    return String(Number(s));
-  }
-  function draftRates(items, note, base) {
-    var common=base.trim()?validRate(base):null, specific={}, shared=false;
-    var line=spelledPct(fold(note.replace(/\n/g,'; '))).replace(/(chiet khau|\bck) (?:khac|moi|xuong|thanh|len|la|cho luot nay)\b/g,'$1');
-    if (/(?:chiet khau|\bck|giam gia|\bgiam|khuyen mai|\bkm)\s*(?:(?:moi|la|muc|con|ap dung|chi|[:=])\s*)*(?:[-+]\s*\d|\d{3,}\s*%)/.test(line)) throw Error('Mức CK không hợp lệ. Vui lòng dùng số từ 0 đến dưới 100%.');
-    // Mask product names before reading percentages, including strengths like 8%.
-    var names=[];
-    items.forEach(function(x,i){[x.ten,x.ma].forEach(function(n){if(n)names.push({s:fold(n),i:i});});});
-    names.sort(function(a,b){return b.s.length-a.s.length;});
-    names.forEach(function(n){
-      var re=new RegExp('(^|[^a-z0-9])'+n.s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=$|[^a-z0-9])','g');
-      line=line.replace(re,function(_,prefix){return prefix+'§'+n.i+'§';});
-    });
-    line.split(/,(?!\d)|;|\s+va\s+(?=§)|\s+(?=§\d+§\s*(?:ck|chiet khau|giam))/).forEach(function(part){
-      if(/(?:chiet khau|\bck)\s*[:=]?\s*\d{3,}\b/.test(part))throw Error('Chiết khấu phải dưới 100%.');
-      var d=findDisc(part), bare=part.match(/^\s*(?:§\d+§\s*[:=]?\s*)?(\d+(?:[.,]\d+)?)\s*%\s*$/);
-      if (!d && !bare) return;
-      if (d && findDisc(part.replace(d.raw,''))) throw Error('Hãy tách từng mức CK bằng dấu chấm phẩy và ghi rõ tên sản phẩm.');
-      var v=validRate(d?d.v:bare[1]), refs=part.match(/§\d+§/g)||[];
-      if (!refs.length || /\b(tat ca|chung|ca hai|ca 2|deu)\b/.test(part)) {
-        if(shared && common!==v) throw Error('Có nhiều mức CK chung. Hãy ghi tên từng sản phẩm trước mức CK.');
-        shared=true; common=v;
-      } else refs.forEach(function(ref){
-        var i=Number(ref.slice(1,-1));
-        if(specific[i]!=null && specific[i]!==v)throw Error('Có hai mức CK cho '+items[i].ten+'.');
-        specific[i]=v;
-      });
-    });
-    return items.map(function(x,i){return specific[i]==null?common:specific[i];});
-  }
-  function previewRates(){
-    var items=SP.order.map(function(k){return SP.sel[k];});
-    var el=$('spRates');
-    try {
-      var rates=draftRates(items,$('spNote').value,$('spDc').value);
-      el.textContent=rates.some(function(v){return v!=null;})?items.map(function(x,i){return x.ten+' · '+(rates[i]==null?'theo bảng':rates[i]+'%');}).join('   /   '):'';
-      el.style.color='#08634f';
-    }catch(e){el.textContent=e.message;el.style.color='#b91c1c';}
-  }
-  $('spNote').oninput=$('spDc').oninput=previewRates;
-  function resetDraft(){
-    pendingDraft=null; $('draftBar').hidden=true; $('tx').value=''; autoH();
-  }
-  $('draftCancel').onclick=function(){resetDraft();$('tx').focus();};
-  function stageDraft(d,body){
-    pendingDraft=d;
-    $('draftBar').hidden=false;
-    $('draftKind').textContent=d.items?'Nháp poster · Sửa yêu cầu bên dưới':'Nháp Zalo · Chỉ gửi nội dung dưới dòng tên';
-    var t=$('tx'); t.value=d.head+'\n'+body; acHide(); autoH(); t.focus(); t.setSelectionRange(t.value.length,t.value.length);
-  }
-  function posterChoice(toChat){
-    if(run||locked)return;
-    if(!SP.order.length || SP.purpose!=='poster'){closeSP();return;}
-    var items=SP.order.map(function(k){return Object.assign({},SP.sel[k]);});
-    var d={items:items,base:$('spDc').value.trim(),redo:$('spRe').checked};
-    var note=$('spNote').value.trim();
-    d.head='Tạo poster: '+items.map(function(x){return x.ten+(x.ma?' ['+x.ma+']':'');}).join(' · ')+(d.base?' | CK gốc lượt này '+d.base.replace(/%$/,'')+'%':'');
-    if(toChat){closeSP();stageDraft(d,note);}else launchPoster(d,note);
-  }
-  function launchPoster(d,note){
-    if(run||locked)return;
-    var dup=d.items.filter(function(x){return spExisting(x);});
-    if(dup.length&&!d.redo){draftError('Đã có poster '+dup.map(function(x){return x.ten;}).join(', ')+'. Hãy chọn “Cho tạo lại poster đã có” trong bảng sản phẩm.');return;}
-    var rates;
-    try{rates=draftRates(d.items,note,d.base);}catch(e){draftError(e.message);return;}
-    var plan=parseLocal('tạo poster '+note);
-    plan.products=d.items.map(function(x,i){return {query:x.ten,catName:x.ten,catHl:x.hl||'',catMa:x.ma||'',discount:rates[i]};});
-    plan.raw=d.head+'\n'+note; plan.note=note;
-    // Keep the amount for each product in its own price block.
-    if(rates.some(function(v){return v!=null;})){
-      plan.note=note.split(/,(?!\d)|[;\n]/).map(function(chunk){
-        var t=chunk.trim(), n=fold(t);
-        var amount=findDisc(spelledPct(n).replace(/(chiet khau|\bck) (?:khac|moi|xuong|thanh|len|la|cho luot nay)\b/g,'$1'));
-        if(!amount&&!/^\d+(?:[.,]\d+)?\s*%$/.test(n)&&!d.items.some(function(x){return n.startsWith(fold(x.ten))&&/%/.test(n);}))return t;
-        d.items.forEach(function(x){[x.ten,x.ma].forEach(function(name){if(name)t=t.replace(new RegExp(name.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'),'');});});
-        return t.replace(/(?:chiết khấu|chiet khau|\bck|giảm giá|giam gia|giảm|giam|khuyến mãi|khuyen mai|\bkm)\s*(?:(?:khác|khac|mới|moi|là|la|mức|muc|thành|thanh|lên|len|xuống|xuong|[:=])\s*)*\d+(?:[.,]\d+)?\s*(?:%|phần trăm|phan tram)?/gi,'').replace(/\d+(?:[.,]\d+)?\s*%/g,'').trim();
-      }).filter(Boolean).join(', ');
-    }
-    if(/(?:chỉ tạo|không đăng|chưa đăng|đừng đăng|khoan đăng)/i.test(note))plan.publish='create';
-    else if(!/duyệt|xem trước|đăng/i.test(note))plan.publish=null;
-    if($('sp').classList.contains('show'))closeSP();
-    if(pendingDraft===d)resetDraft();
-    say(esc(plan.raw),'u');
-    SP.order=[];SP.sel={};$('spDc').value=$('spNote').value='';$('spRe').checked=false;
-    runPosterPlan(plan);
-  }
-  function draftError(text){
-    if($('sp').classList.contains('show'))spWarn(esc(text));else say(esc(text),'warn');
-  }
-  function customerChoice(excel){
-    var targets=excel?xSelRows().filter(function(r){return !(XC.st[r.sdt]&&XC.st[r.sdt].s==='queued');}).map(xCust):khSelected();
-    var input=$(excel?'xWhat':'khWhat'), what=input.value;
-    var when=!excel&&$('khSchedule').checked?$('khWhen').value:'';
-    var head='Gửi Zalo · '+input.options[input.selectedIndex].text+(when?' · '+when.replace('T',' ')+' (VN)':'')+' · '+targets.map(function(x){return x.ten+' ('+(custPhone(x)||x.ma||'thiếu SĐT')+')';}).join(', ');
-    return {head:head,targets:targets,excel:excel,what:what,when:when,scheduled:!excel&&$('khSchedule').checked,
-      source:JSON.stringify(what==='list'?quoteSel():what==='free'?(LAST_FREE&&LAST_FREE.url):what==='catalog'?(catalogDraft||catalogSelection()):catalogSelection())};
-  }
-  function stageCustomers(){
-    if(run||locked){closeKH();return;}
-    var d=customerChoice(xIsOn());
-    d.targets=d.targets.map(function(x){return Object.assign({},x);});
-    closeKH();
-    if(d.targets.length)stageDraft(d,$('khCap').value.trim());
-  }
-  function submitDraft(){
-    var d=pendingDraft,t=$('tx').value;
-    if(t!==d.head&&!t.startsWith(d.head+'\n')){draftError('Dòng danh sách đã thay đổi. Mở lại bảng chọn để đổi danh sách hoặc bấm Hủy nháp.');return;}
-    var body=t.slice(d.head.length).trim();
-    if(d.items){launchPoster(d,body);return;}
-    var current=customerChoice(d.excel);
-    if(JSON.stringify(d)!==JSON.stringify(current)){draftError('Thông tin gửi đã thay đổi. Vui lòng chọn lại khách rồi chuyển qua Chat.');return;}
-    if(d.scheduled&&!(Date.parse(d.when+':00+07:00')>Date.now()+2000)){draftError('Hãy chọn lại giờ gửi trong tương lai.');return;}
-    resetDraft();
-    if(d.excel)xLaunch(0,body);else sendSelected(body);
+  async function runPosterList(items) {
+    var names = items.map(function (x) { return x.ten; });
+    say(esc('🎨 Tạo poster tự động & tự đăng cho ' + names.length + ' sản phẩm: ' + names.join(', ')), 'u');
+    var plan = parseLocal('tạo poster rồi đăng');
+    var dc = String(($('spDc') || {}).value || '').replace(',', '.').replace(/[^\d.]/g, '');
+    plan.products = names.map(function (n) { return { query: n, discount: dc ? dc : null }; });
+    if (dc) say('💲 Áp chiết khấu mới <b>' + esc(dc) + '%</b> cho lượt này (thay mức CK theo dữ liệu).', 'ok');
+    plan.raw = names.join(', '); plan.publish = 'publish';
+    var oldMode = mode; mode = 'auto';
+    try { await runPosterPlan(plan); }
+    finally { mode = oldMode; SP.sel = {}; SP.order = []; }
   }
   $('bKH').onclick = function () { if ($('kh').classList.contains('show')) closeKH(); else openKH(); };
-  $('khClose').onclick = stageCustomers;
+  $('khClose').onclick = closeKH;
   var NEXT_POSTER_SEND_AT = 0,posterScheduleRequests={},posterLastQueueId='';
   function mkt1Queue(action,payload){return new Promise(function(resolve,reject){
     var id=crypto.randomUUID();var tm=setTimeout(function(){delete posterScheduleRequests[id];reject(Error('Extension chưa phản hồi. Nhấn F5 tải lại trang báo giá rồi gửi lại (kiểm tra 📋 lịch trước để tránh trùng).'));},30000);
@@ -1574,8 +1539,7 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
       block.querySelectorAll('[data-confirm-not]').forEach(function(b){b.onclick=async function(){if(!confirm('Anh đã kiểm tra hội thoại Zalo và xác nhận CHƯA gửi cho khách này?'))return;await mkt1Queue('markNotSent',{id:b.dataset.confirmNot,index:Number(b.dataset.i)});b.disabled=true;say('Đã đánh dấu chưa gửi. Có thể chọn gửi lại khách lỗi.','ok');};});
     }catch(e){say('Không đọc được lịch gửi: '+esc(e.message||e),'err');}
   };
-  $('khSend').onclick = stageCustomers;
-  function sendSelected(caption) {
+  $('khSend').onclick = function () {
     var targets=khSelected();
     if(run){say('Huyền đang thực hiện lượt gửi trước. Vui lòng đợi báo cáo cuối đợt.','warn');return;}
     if(!targets.length){say('Chưa chọn khách hàng để gửi Zalo.','warn');return;}
@@ -1589,7 +1553,7 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
     // Không tự loại khách thiếu SĐT ra khỏi báo cáo. Huyền sẽ ghi rõ lỗi và gửi tiếp khách khác.
     closeKH();
     if(coolLeft()>0)say('⏳ Huyền tự chờ '+mmss(coolLeft())+' rồi bắt đầu gửi; không cần bấm lại.','warn');
-    runPreset($('khWhat').value,targets,caption);
+    runPreset($('khWhat').value,targets,$('khCap').value.trim());
   };
   async function runPreset(what, targets, caption) {
     if (run) return;
@@ -1843,7 +1807,7 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
   };
   $('xRef').onclick = function () { XC.sel = {}; XC.q = ''; $('xQ').value = ''; xSave(); paintX(); xRefresh(); };
   (function () { var d = new Date(Date.now() + 7 * 3600e3 + 3600e3); d.setUTCMinutes(0, 0, 0); if (!$('xWhen').value) $('xWhen').value = d.toISOString().slice(0, 16); })();
-  $('xClose').onclick = stageCustomers;
+  $('xClose').onclick = closeKH;
   $('xRep').onclick = async function () {
     await xRefresh();
     if (!XC.camps.length) { say('Chưa có chiến dịch Excel nào.'); return; }
@@ -1859,13 +1823,13 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
     if (!Number.isFinite(when) || when < Date.now() + 30000) { say('⚠️ Chọn <b>ngày giờ bắt đầu</b> ở tương lai (giờ Việt Nam) rồi bấm 💾 Lưu hẹn. Muốn chạy luôn thì bấm 🚀 Gửi ngay.', 'warn'); $('xWhen').focus(); return; }
     xLaunch(when);
   };
-  async function xLaunch(when,edited) {
+  async function xLaunch(when) {
     if (run) { say('Huyền đang làm việc khác — chờ xong rồi bấm lại.', 'warn'); return; }
     var sel = xSelRows().filter(function (r) { return !(XC.st[r.sdt] && XC.st[r.sdt].s === 'queued'); });
     if (!sel.length) { say('Chưa chọn khách nào có SĐT hợp lệ trong danh sách Excel.', 'warn'); return; }
     if (sel.length > CAMP_MAX) { say('Mỗi chiến dịch tối đa ' + CAMP_MAX + ' khách — anh chia file nhỏ hơn.', 'warn'); return; }
     var s = xSettings();
-    var what = $('xWhat').value, cap = edited==null?$('khCap').value.trim():edited;
+    var what = $('xWhat').value, cap = $('khCap').value.trim();
     if (!cap && what !== 'free') say('ℹ️ Thư đi kèm đang để trống — Huyền chỉ gửi ảnh.', 'warn');
     CAMP = { settings: s, sendAt: when || Date.now(), label: (when ? '⏰ HẸN ' + new Date(when).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) + ' · ' : '') + 'EXCEL · ' + (XC.file || 'danh sách') + ' · ' + sel.length + ' khách', created: null };
     closeKH();
@@ -2216,8 +2180,7 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
       try { inp.dispatchEvent(new (FW().Event)('blur', { bubbles: true })); inp.dispatchEvent(new (FW().KeyboardEvent)('keyup', { bubbles: true, key: 'Enter' })); } catch (_) {}
       await sleep(150);
     }
-    var shown=$f('#xtBody [data-dc="'+oi+'"]');
-    if (ckNum(exDisc(oi)) === ckNum(d) && (!shown || ckNum(shown.value)===ckNum(d))) return true;
+    if (ckNum(exDisc(oi)) === ckNum(d)) return true;
     forceRowDiscount(oi, d); await sleep(150);
     return false;
   }
@@ -2409,12 +2372,6 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
       // v2.15.2: TÍCH CHỌN TRƯỚC rồi mới ghi % CK mới — tích chọn sau có thể làm trang đặt lại CK mặc định (mức 12 hộp)
       if (!fx('EX.selected.has(' + oi + ')')) await click(ck, 'CHỌN');
       await waitFor(function () { return fx('EX.selected.has(' + oi + ')'); }, { timeout: 4000, what: 'tích chọn ' + p.row.name });
-      if(p.discount==null){
-        var defField=$f('#xtBody [data-dc="'+oi+'"]');
-        var defCk=ckNum(defField&&defField.value);
-        if(defCk==null)defCk=ckNum(exDisc(oi));
-        if(defCk!=null)p.catalogRate=defCk;
-      }
       if (p.discount != null) {
         var okd = await setRowDiscount(oi, p.discount);
         if (!fx('EX.selected.has(' + oi + ')')) { var ck2 = $f('#xtBody [data-ck="' + oi + '"]'); if (ck2) await click(ck2, 'CHỌN'); }
@@ -2423,17 +2380,11 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
     }
     await typeInto($f('#excelSearch'), '', 'tìm kiếm danh mục');
     // Kiểm lại lần cuối trước NHẬP DỮ LIỆU: bảng vẽ lại có thể làm mất % vừa nhập
-    await sleep(220);
     var ckBad = picked.filter(function (p) { return p.discount != null && ckNum(exDisc(p.row.i)) !== ckNum(p.discount); });
     for (var kb = 0; kb < ckBad.length; kb++) forceRowDiscount(ckBad[kb].row.i, ckBad[kb].discount);
     var ckList = picked.filter(function (p) { return p.discount != null; });
     var ckFail = ckList.filter(function (p) { return ckNum(exDisc(p.row.i)) !== ckNum(p.discount); });
-    ckList.forEach(function(p){
-      var field=$f('#xtBody [data-dc="'+p.row.i+'"]');
-      if(field && 'value' in field && ckNum(field.value)!==ckNum(p.discount) && !ckFail.includes(p))ckFail.push(p);
-    });
-    if(ckFail.length)throw Error('Chưa lưu đúng chiết khấu, đã dừng trước khi nhập dữ liệu: '+ckFail.map(function(p){return p.row.name;}).join(', '));
-    s.ok('Đã chọn ' + picked.length + ' sản phẩm' + picked.filter(function(p){return p.catalogRate!=null;}).map(function(p){return ' · '+p.row.name+' CK theo bảng '+p.catalogRate+'%';}).join('') + (ckList.length ? ' · CK mới trong bảng: ' + ckList.map(function (p) { return p.row.name + ' ' + p.discount + '%' + (ckFail.indexOf(p) >= 0 ? ' ⚠️' : ' ✓'); }).join(', ') : ''));
+    s.ok('Đã chọn ' + picked.length + ' sản phẩm' + (ckList.length ? ' · CK mới trong bảng: ' + ckList.map(function (p) { return p.row.name + ' ' + p.discount + '%' + (ckFail.indexOf(p) >= 0 ? ' ⚠️' : ' ✓'); }).join(', ') : ''));
     var s2 = step('Bấm NHẬP DỮ LIỆU ✓');
     var btn = await waitFor(function () { var b = $f('#btnApplyExcel'); return b && !b.disabled && b; }, { what: 'nút NHẬP DỮ LIỆU' });
     await click(btn, 'NHẬP DỮ LIỆU');
@@ -3927,7 +3878,7 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
       '<code>Làm báo giá 8 ảnh mới nhất cho KH DP-NT-BACHLIEN.23, khổ vuông, PNG</code><br><br>' +
       '<b>📨 Gửi Zalo Web:</b> <code>Gửi báo giá này qua Zalo cho khách hàng Bạch Liên, Ngọc Tuyết</code> · <code>Làm báo giá Zeskin cho KH Bạch Liên rồi gửi Zalo, tin nhắn: Chào anh chị…</code> — <b>Zalo Web</b>: Huyền tự gửi (cần đăng nhập chat.zalo.me trong Chrome, tối đa 10 khách/lịch, chia nhóm 15 và nghỉ 8–14 giây). <b>Zalo PC</b>: Huyền copy ảnh + mở đúng khung chat, anh Ctrl+V → Enter. Ghi <code>qua Zalo PC</code> / <code>qua Zalo Web</code> để chọn kênh, hoặc đặt mặc định trong ⚙. SĐT lấy từ danh sách khách hàng.<br><br>' +
       '<b>🎨 Tạo ảnh tự do:</b> bấm 📎 đính kèm ảnh mẫu / Word / PDF (hoặc dán ảnh vào ô chat) rồi gõ <code>Tạo ảnh tự do: banner khuyến mãi tháng 11, chữ "IDECO ƯU ĐÃI 20%", khổ ngang, rồi đăng lên quản trị, tên: Banner T11</code> · <code>… rồi gửi Zalo cho khách hàng Bạch Liên</code>. Ảnh đính kèm → ảnh tham chiếu; Word/PDF → AI đọc để viết prompt. Sau đó: <code>đăng ảnh vừa tạo, tên: …</code> / <code>gửi ảnh vừa tạo qua Zalo cho …</code><br><br>' +
-      '<b>👥 Bảng khách hàng:</b> bấm 👥 trên thanh tiêu đề → tìm, tích chọn tối đa ' + 15 + ' khách (có SĐT), ➕ thêm khách thủ công (lưu Firebase), chọn nội dung (báo giá đang có / ảnh tự do vừa tạo), lời nhắn → <b>Soạn tin Zalo</b>. Xong mỗi lượt nghỉ 10 giây chống spam.<br><br>' +
+      '<b>👥 Bảng khách hàng:</b> bấm 👥 trên thanh tiêu đề → tìm, tích chọn tối đa ' + 15 + ' khách (có SĐT), ➕ thêm khách thủ công (lưu Firebase), chọn nội dung (báo giá đang có / ảnh tự do vừa tạo), lời nhắn → <b>📨 Thiết lập & gửi Zalo tự động</b>. Xong mỗi lượt nghỉ 10 giây chống spam.<br><br>' +
       '<b>💬 Hỏi đáp / phân tích:</b> hỏi tự do về danh mục, giá, poster, khách hàng — VD <code>Thuốc nào nhóm tim mạch có giá IDECO dưới 100.000đ?</code><br><br>' +
       'Trong <b>Danh mục sản phẩm</b> của trang: tích 1–8 poster → bấm nút <b>📨 Tạo báo giá & gửi Zalo</b> mới → chọn khách hàng trong Huyền → gửi. Gõ vài chữ tên thuốc, hoặc gõ <code>khách hàng</code> + tên → có gợi ý để chọn đúng. Chế độ phía trên: <b>👀 Duyệt</b> (dừng cho anh xem trước khi đăng/xuất), <b>⚡ Tự động 100%</b>, <b>🎨 Chỉ tạo</b>. Poster tối đa ' + MAX_RUN + ' sản phẩm/lệnh, báo giá tối đa 8 ảnh. Chế độ ⚡ ưu tiên ảnh đúng, ảnh chưa chắc đưa vào danh sách 📋 xử lý sau; có lọc lỗi, xử lý tất cả, bỏ qua mục không tìm thấy ảnh.';
   }
@@ -3935,7 +3886,7 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
   function summaryPlan(plan, picked) {
     var tl = { packshot: '📦 Packshot 3D', doctor: '👨‍⚕️ Bác sĩ tư vấn', patient: '👩 Nữ bệnh nhân' };
     var asp = { vertical: 'Dọc 9:16', square: 'Vuông', horizontal: 'Ngang' };
-    var pub = plan.publish==='review'?'Duyệt rồi đăng':plan.publish === 'create' ? 'Chỉ tạo, chưa đăng' : (plan.publish === 'publish' ? (mode === 'review' ? 'Duyệt rồi đăng' : 'Tự đăng') : (mode === 'auto' ? 'Tự đăng' : mode === 'review' ? 'Duyệt rồi đăng' : 'Chỉ tạo, chưa đăng'));
+    var pub = plan.publish === 'create' ? 'Chỉ tạo, chưa đăng' : (plan.publish === 'publish' ? (mode === 'review' ? 'Duyệt rồi đăng' : 'Tự đăng') : (mode === 'auto' ? 'Tự đăng' : mode === 'review' ? 'Duyệt rồi đăng' : 'Chỉ tạo, chưa đăng'));
     return '<b>Kế hoạch:</b><br>' + picked.map(function (p) { return '• ' + esc(p.row.name) + (p.row.dosage ? ' <span style="color:#64748b">' + esc(p.row.dosage) + '</span>' : '') + (p.discount != null ? ' · CK mới <b>' + esc(p.discount) + '%</b>' + (function (c) { return c && c.price ? ' → giá IDECO <b>' + esc(c.priceS) + ' đ</b> (niêm yết ' + esc(c.listS) + ' đ' + (c.oldS ? ', mặc định ' + esc(c.oldS) + ' đ' : '') + ')' : ' <span style="color:#b45309">(chưa có giá niêm yết để tính giá sau CK)</span>'; })(ckInfo(p)) : ''); }).join('<br>') +
       '<br>Mẫu: ' + (plan.template ? tl[plan.template] : 'giữ mặc định') + ' · Kê toa: ' + (plan.etc === false ? 'TẮT' : 'BẬT') +
       (plan.aspect ? ' · Khổ: ' + asp[plan.aspect] : '') + (plan.res ? ' · ' + plan.res : '') + '<br>Sau khi tạo: <b>' + pub + '</b>';
@@ -3944,16 +3895,13 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
   async function posterPipeline(plan, forcePublish) {
     // Mỗi lệnh poster mới thay các tab sản phẩm; không cho tái sử dụng hàng chờ cũ.
     lastDeferredJob = null;
-    plan.products.forEach(function(p){if(p.discount!=null)p.discount=validRate(p.discount);});
-    var chosenMode=mode;
-    if(plan.products.some(function(p){return p.discount==null;}))say('Sản phẩm không yêu cầu CK mới sẽ giữ mức chiết khấu trong bảng dữ liệu.','ok');
     var rows = await openCatalog();
     var picked = await chooseRows(plan, rows);
     if (!picked.length) { await click($f('#excelMask [data-close="excelMask"]'), 'ĐÓNG'); say('Không có sản phẩm nào để làm.', 'warn'); return []; }
     say(summaryPlan(plan, picked));
     var order = await tickRows(picked);
     for (var i = 0; i < order.length; i++) await prepareProduct(order[i], plan);
-    var publishMode = !forcePublish && plan.publish==='review'?'review':forcePublish ? (chosenMode === 'auto' ? 'auto' : 'review') : plan.publish === 'create' ? 'create' : (chosenMode === 'create' && plan.publish !== 'publish' ? 'create' : (chosenMode === 'review' || plan.publish === 'review' ? 'review' : 'auto'));
+    var publishMode = forcePublish ? (mode === 'auto' ? 'auto' : 'review') : plan.publish === 'create' ? 'create' : (mode === 'create' && plan.publish !== 'publish' ? 'create' : (mode === 'review' || plan.publish === 'review' ? 'review' : 'auto'));
     var ready = order.filter(function (p) { return !p.error && !p.deferredImage; });
     if (ready.length) {
       await reviewImages(ready, plan);
@@ -4192,9 +4140,6 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
     });
   }
   async function preparePosterPlan(text) {
-    text=text.replace(/(?:chế độ )?tự động\s*(?:100\s*(?:%|phần trăm))?/gi,' ').replace(/(?:giữ |lấy |dùng )?(?:mức )?(?:chiết khấu|ck) (?:theo (?:bảng )?(?:dữ liệu|bảng giá|bảng)|mặc định|gốc|trong bảng)/gi,' ');
-    text=text.replace(/(chiết khấu|chiet khau|\bck)\s+(?:khác|khac|thành|thanh|lên|len|xuống|xuong)(?=\s*\d)/gi,'$1');
-    if(/(?:chiet khau|\bck|giam gia)\s*(?:(?:moi|la|muc|[:=])\s*)*(?:[-+]\s*\d|\d{3,}\s*%)/.test(fold(text)))throw Error('Chiết khấu không hợp lệ.');
     var plan = parseLocal(text);
     if (!LISTS.prod.items.length) { try { await listLoad(LISTS.prod); } catch (_) {} }
     var fast = localPlanConfident(plan, text);
@@ -4207,10 +4152,6 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
     resolveCodes(plan);
     if (!LISTS.prod.items.length) { try { await listLoad(LISTS.prod); } catch (_) {} }
     await resolveCatalogPlan(plan, text);
-    if(!findDisc(spelledPct(fold(text))))plan.products.forEach(function(p){p.discount=null;});
-    if(/chỉ tạo|không đăng|chưa đăng|đừng đăng|khoan đăng/i.test(text))plan.publish='create';
-    else if(/duyệt|xem trước/i.test(text))plan.publish='review';
-    else if(!/đăng/i.test(text))plan.publish=null;
     checkAbort();
     if (!plan.products.length) { say('Huyền chưa thấy <b>tên thuốc</b> trong lệnh. Anh nói rõ tên sản phẩm, ví dụ: <code>Tạo poster Hapacol 650, packshot, kê toa rồi đăng</code>. Gõ <code>hướng dẫn</code> để xem thêm.', 'warn'); return null; }
     if (plan.products.length > MAX_RUN) { say('Mỗi lệnh tối đa ' + MAX_RUN + ' sản phẩm (TAOPOSTER có ' + MAX_RUN + ' ô kết quả). Huyền làm ' + MAX_RUN + ' sản phẩm đầu.', 'warn'); plan.products = plan.products.slice(0, MAX_RUN); }
@@ -4236,7 +4177,6 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
   function submit() {
     if (run || locked) return;
     acHide();
-    if(pendingDraft)return submitDraft();
     var t = $('tx').value.trim().replace(/[,\s]+$/, ''); if (!t) return;
     say(esc(t), 'u'); $('tx').value = ''; autoH();
     execute(t);
@@ -4257,50 +4197,11 @@ function showPanel() { if (HOST_MOBILE && !MOB_SMALL) { wrap.classList.add('full
     host.remove();
     if (window.__IDECO_MKT_AGENT === api) delete window.__IDECO_MKT_AGENT;
   }
-  function voiceDraft(q) {
-    if(locked)return {error:'Huyền Poster đang khóa.'};
-    var f=fold(q).replace(/[.!?]+$/,'');
-    if(run){
-      if(/^(?:huyen oi )?(?:dung lai|dung tao poster|huy tac vu|dung cong viec|dung gui)$/.test(f)){
-        $('bStop').click();return {text:'Đã yêu cầu dừng. Tin đã gửi trước đó không thể thu hồi.'};
-      }
-      return {text:api.pending()?'Huyền đang chờ lựa chọn của chú.':('Đang thực hiện. '+api.logText(Math.max(0,api.logCount()-2)).slice(-240))};
-    }
-    var make=/\b(tao|lam|ve|thiet ke)\b.*poster/.test(f)&&!/(khong|chua|khoan|dung|huy) (tao|lam|ve)/.test(f);
-    if(/^(?:khong|chua|khoan|dung|huy) (?:tao|lam|gui|goi|dang)/.test(f))return {text:'Dạ, con chưa thực hiện.'};
-    if(!pendingDraft&&make&&SP.purpose==='poster'&&SP.order.length&&/(da chon|dang chon|vua chon|da tich|nay|trong danh sach)/.test(f))posterChoice(true);
-    if(!pendingDraft&&$('kh').classList.contains('show')&&/\b(gui|goi)\b/.test(f)&&/(da chon|dang chon|vua chon|da tich)/.test(f)){
-      stageCustomers();
-      if(!pendingDraft)return {error:'Chưa chọn khách nhận Zalo.'};
-      return {text:'Đã soạn bản nháp. '+pendingDraft.head+'. Chưa gửi. Chú kiểm tra và nói “gửi bản nháp” hoặc bấm gửi nhé.'};
-    }
-    if(!pendingDraft&&make&&/da chon|dang chon|vua chon|da tich|ban nhap/.test(f))return {error:'Chú chọn sản phẩm hoặc nói tên sản phẩm trước nhé.'};
-    if(!pendingDraft&&/^(xac nhan )?(gui|goi) (ban nhap|tin nhan da soan)/.test(f))return {error:'Không có bản nháp Zalo chờ gửi.'};
-    if(!pendingDraft){api.run(q);return null;}
-    if(/^(?:huy|bo) (?:ban )?nhap$/.test(f)){resetDraft();return {text:'Đã hủy bản nháp.'};}
-    var d=pendingDraft,t=$('tx');
-    if(t.value!==d.head&&!t.value.startsWith(d.head+'\n'))return {error:'Danh sách đã sửa. Chú mở lại bảng chọn giúp con.'};
-    if(d.items&&make&&/da chon|dang chon|vua chon|da tich|ban nhap|poster nay/.test(f)){
-      var extra=String(q).replace(/^.*?poster\s*(?:(?:cho )?(?:các |những )?(?:sản phẩm |thuốc |mã )?(?:đã chọn|đang chọn|vừa chọn|đã tích|này|bản nháp))?[,.: ]*/i,'');
-      if(extra)t.value+='\n'+extra;
-      submitDraft();return pendingDraft?{error:'Chưa tạo. '+api.logText(Math.max(0,api.logCount()-1))}:null;
-    }
-    if(!d.items&&/^(?:xac nhan )?(?:gui|goi) (?:ban nhap|tin nhan da soan)(?: ngay| di| qua zalo)?$/.test(f)){
-      submitDraft();return pendingDraft?{error:'Chưa gửi. '+api.logText(Math.max(0,api.logCount()-1))}:null;
-    }
-    if(/^(bo sung|them vao ban nhap|sua noi dung)\b/.test(f)){
-      var body=String(q).replace(/^(bổ sung|thêm vào bản nháp|sửa nội dung)\s*[:：,]?\s*/i,'');
-      t.value=(/^sua/.test(f)?d.head:t.value)+'\n'+body;autoH();
-      return {text:'Đã cập nhật nháp. '+d.head+'. Chưa thực hiện.'};
-    }
-    return {text:'Đang có bản nháp. '+d.head+'. '+(d.items?'Nói “tạo poster đã chọn” để chạy.':'Chỉ nói “gửi bản nháp” sau khi kiểm tra người nhận.')};
-  }
   var api = {
-    voiceDraft:voiceDraft,
     ver: VER,
     open: function () { showPanel(); loadAllLists(); authLoad().then(function () { if (!rememberedOk() && !locked) setLocked(true, 'Phiên đăng nhập đã hết hạn hoặc mật khẩu vừa được đổi — anh nhập lại.'); }); setTimeout(function () { (locked ? $('lgPass') : $('tx')).focus(); }, 30); },
     dispose: dispose,
-    run: function (t) { if(pendingDraft){say('Hãy gửi hoặc hủy bản nháp đang mở trước.','warn');return;} $('tx').value = t; submit(); },
+    run: function (t) { $('tx').value = t; submit(); },
     /* v2.16 — HUYỀN LIVE */
     pending: function () { return PENDING_ASK ? { q: PENDING_ASK.q, kind: PENDING_ASK.kind || '', thumbs: (PENDING_ASK.thumbs || []).slice(), options: PENDING_ASK.options.map(function (o) { return { label: o.label, value: o.value, primary: o.primary }; }) } : null; },
     selectionCount: function () { return catalogSelection().length; },

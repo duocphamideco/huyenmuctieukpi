@@ -1,3 +1,81 @@
+/* IDECO KIE PROXY 1.0 (18/12/2026)
+   Kie.ai chặn lệnh gọi AI từ trình duyệt ngoài kie.ai ("403 Invalid CORS request").
+   Đoạn này chuyển mọi lệnh tới https://api.kie.ai và https://kieai.redpandaai.co sang Cloudflare Worker
+   (kie-proxy.idecocorp2015.workers.dev). Ứng dụng vẫn gửi API key như cũ; Worker chỉ chuyển tiếp.
+   Chạy được trong: trang web, iframe srcdoc, content script, service worker extension.
+   Đổi Worker: localStorage.setItem('ideco_kie_proxy','https://....workers.dev')
+   Tắt khi Kie mở lại: localStorage.setItem('ideco_kie_proxy','off') */
+(function (G, P0) {
+  function install(w, P) {
+    if (!w || w.__idecoKieProxy) return;
+    try { var s = w.localStorage && w.localStorage.getItem('ideco_kie_proxy'); if (s) P = s; } catch (e) {}
+    if (P === 'off') { w.__idecoKieProxy = 'off'; return; }
+    P = String(P).replace(/\/+$/, '');
+    w.__idecoKieProxy = P;
+    function map(u) {
+      u = String(u || '');
+      if (/^https:\/\/api\.kie\.ai(\/|$)/i.test(u)) return u.replace(/^https:\/\/api\.kie\.ai/i, P);
+      if (/^https:\/\/kieai\.redpandaai\.co(\/|$)/i.test(u)) return u.replace(/^https:\/\/kieai\.redpandaai\.co/i, P + '/_upload');
+      return null;
+    }
+    var of = w.fetch;
+    if (typeof of === 'function') {
+      var bf = of.bind(w);
+      var nf = function (i, o) {
+        var u = typeof i === 'string' ? i : (i && typeof i.url === 'string') ? i.url : String(i);
+        var m = map(u);
+        if (!m) return bf(i, o);
+        if (typeof i === 'string' || (w.URL && i instanceof w.URL)) return bf(m, o);
+        return bf(new w.Request(m, i), o);
+      };
+      try { nf.__idecoKieProxy = true; w.fetch = nf; } catch (e) {}
+    }
+    var X = w.XMLHttpRequest;
+    if (X && X.prototype && X.prototype.open) {
+      var xo = X.prototype.open;
+      X.prototype.open = function (meth, url) {
+        var a = Array.prototype.slice.call(arguments), m = map(url);
+        if (m) a[1] = m;
+        return xo.apply(this, a);
+      };
+    }
+    var IF = w.HTMLIFrameElement;
+    if (IF && w.Element) {
+      var SRC = '<script>(' + install.toString() + ')(window,' + JSON.stringify(P) + ');<\/script>';
+      var inject = function (v) {
+        v = String(v == null ? '' : v);
+        if (!v || v.indexOf('__idecoKieProxy') >= 0) return v;
+        var m = /<head[^>]*>/i.exec(v) || /<html[^>]*>/i.exec(v);
+        if (m) { var k = m.index + m[0].length; return v.slice(0, k) + SRC + v.slice(k); }
+        var d = /<!doctype[^>]*>/i.exec(v);
+        if (d) { var j = d.index + d[0].length; return v.slice(0, j) + SRC + v.slice(j); }
+        return SRC + v;
+      };
+      try {
+        var desc = Object.getOwnPropertyDescriptor(IF.prototype, 'srcdoc');
+        if (desc && desc.set) Object.defineProperty(IF.prototype, 'srcdoc', {
+          configurable: true, enumerable: desc.enumerable, get: desc.get,
+          set: function (v) { return desc.set.call(this, inject(v)); }
+        });
+      } catch (e) {}
+      try {
+        var sa = w.Element.prototype.setAttribute;
+        w.Element.prototype.setAttribute = function (n, v) {
+          if (this instanceof IF && String(n).toLowerCase() === 'srcdoc') v = inject(v);
+          return sa.call(this, n, v);
+        };
+      } catch (e) {}
+      try {
+        w.document.addEventListener('load', function (e) {
+          var t = e.target;
+          if (t instanceof IF) { try { install(t.contentWindow, P); } catch (_) {} }
+        }, true);
+      } catch (e) {}
+    }
+  }
+  install(G, P0);
+})(typeof globalThis !== 'undefined' ? globalThis : (typeof self !== 'undefined' ? self : this), 'https://kie-proxy.idecocorp2015.workers.dev');
+
 /* IDECO AI GATE v1.1.0 — KHÓA QUYỀN DÙNG AI THEO MẬT KHẨU (dùng chung mọi extension / web app IDECO)
  *
  * Cách hoạt động:
