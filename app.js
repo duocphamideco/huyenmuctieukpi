@@ -89,7 +89,11 @@
 
   /* ---------------- ĐĂNG NHẬP ỨNG DỤNG ---------------- */
   const LOGIN_KEY = 'hda_login_v1';
-  const appPass = () => HDA.settings.appPassword || HDA_DEFAULT_SETTINGS.appPassword;
+  // Mật khẩu đăng nhập lưu localStorage trên máy (không lấy từ Firebase)
+  const APP_PASS_KEY = 'hda_app_password_v1', APP_PASS_DEFAULT = 'congtyideco2027';
+  try { if (!localStorage.getItem(APP_PASS_KEY)) localStorage.setItem(APP_PASS_KEY, APP_PASS_DEFAULT); } catch (e) {}
+  const appPass = () => { try { return localStorage.getItem(APP_PASS_KEY) || APP_PASS_DEFAULT; } catch (e) { return APP_PASS_DEFAULT; } };
+  HDA.settings.appPassword = appPass();
   document.querySelectorAll('.eye').forEach(b => b.addEventListener('click', () => { const i = b.previousElementSibling; i.type = i.type === 'password' ? 'text' : 'password'; }));
   async function loggedIn() {
     let tok = null; try { tok = sessionStorage.getItem(LOGIN_KEY) || localStorage.getItem(LOGIN_KEY); } catch (e) {}
@@ -101,7 +105,6 @@
     await new Promise(resolve => {
       $('#loginForm').onsubmit = async ev => {
         ev.preventDefault();
-        await remoteReady;                    // dùng mật khẩu mới nhất trên Firebase
         if ($('#loginPass').value === appPass()) {
           const tok = await HDA.sha('login:' + appPass());
           try { sessionStorage.removeItem(LOGIN_KEY);localStorage.removeItem(LOGIN_KEY); ($('#loginRemember').checked ? localStorage : sessionStorage).setItem(LOGIN_KEY, tok); } catch (e) {}
@@ -669,7 +672,7 @@
     $('#showSteps').checked = draft.ai.showSteps !== false;
     $('#extraGuide').value = draft.extraGuide || '';
     $('#newPin').value = '';
-    $('#appPassword').value = draft.appPassword || '';
+    $('#appPassword').value = appPass();
     $('#syncInfo').textContent = HDA.syncState === 'firebase' ? '☁️ Đang đồng bộ Firebase real time (' + HDA_SHARED.path + ') — lưu ở đây áp dụng cho mọi máy.' : '⚠️ Chưa kết nối Firebase (' + HDA.syncState + ') — đang dùng bản trên máy.';
     $('#saveMsg').textContent = '';
   }
@@ -697,7 +700,7 @@
     draft.ai.maxSteps = Number($('#maxSteps').value) || 10;
     draft.ai.showSteps = $('#showSteps').checked;
     draft.extraGuide = $('#extraGuide').value.trim();
-    draft.appPassword = $('#appPassword').value || draft.appPassword || HDA_DEFAULT_SETTINGS.appPassword;
+    draft.appPassword = $('#appPassword').value || appPass();
   }
   $('#addRouteBtn').addEventListener('click', () => { collect(); draft.ai.routes.push({ name: 'Tuyến mới', type: 'chat', url: '', model: '', key: '' }); renderRoutes(); });
   $('#fetchKeyBtn').addEventListener('click', async ev => {
@@ -727,10 +730,10 @@
   $('#saveBtn').addEventListener('click', async () => {
     collect();
     const p = $('#newPin').value; if (p) draft.settingsPassHash = await HDA.sha(p);
-    const passChanged = draft.appPassword !== HDA.settings.appPassword;
+    const passChanged = draft.appPassword !== appPass();
     const r = await HDA.saveSettings(draft);
     HDA.cache.clear();
-    if (passChanged) { try { localStorage.setItem(LOGIN_KEY, await HDA.sha('login:' + draft.appPassword)); } catch (e) {} }
+    if (passChanged) { try { localStorage.setItem(APP_PASS_KEY, draft.appPassword); localStorage.setItem(LOGIN_KEY, await HDA.sha('login:' + draft.appPassword)); } catch (e) {} }
     $('#saveMsg').textContent = r.ok ? '✅ Đã lưu lên Firebase ' + new Date().toLocaleTimeString('vi-VN') : '⚠️ Đã lưu trên máy, chưa lên được Firebase: ' + r.error;
     renderSkills();
   });
